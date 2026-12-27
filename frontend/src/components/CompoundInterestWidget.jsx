@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Rocket, Clock, HelpCircle } from 'lucide-react';
 import api from '../api';
+import { investmentPace, monthlyNetInvestment } from '../investments';
 
 export default function CompoundInterestWidget({ portfolio, currency }) {
   const [loading, setLoading] = useState(true);
@@ -10,42 +11,7 @@ export default function CompoundInterestWidget({ portfolio, currency }) {
     setLoading(true);
     try {
       const res = await api.get('/transactions/');
-      const transactions = res.data;
-
-      // Agrupar por mes calculando el flujo neto (Compras - Ventas)
-      const monthlyData = {};
-
-      transactions.forEach(tx => {
-        const type = (tx.type || '').trim().toLowerCase();
-        if (type !== 'compra' && type !== 'venta') return;
-
-        const date = new Date(tx.timestamp);
-        const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-        
-        let amountInBaseCurrency = Number(tx.total_value) || 0;
-        if (currency === 'USD' && tx.operated_currency === 'ARS') {
-          amountInBaseCurrency = (Number(tx.total_value) || 0) / (Number(tx.exchange_rate) || 1);
-        } else if (currency === 'ARS' && tx.operated_currency === 'USD') {
-          amountInBaseCurrency = (Number(tx.total_value) || 0) * (Number(tx.exchange_rate) || 1);
-        }
-
-        const netChange = type === 'compra' ? amountInBaseCurrency : -amountInBaseCurrency;
-
-        if (!monthlyData[monthKey]) {
-          monthlyData[monthKey] = 0;
-        }
-        monthlyData[monthKey] += netChange;
-      });
-
-      const values = Object.values(monthlyData);
-      const positiveMonths = values.filter(v => v > 0);
-      const totalNet = values.reduce((sum, val) => sum + val, 0);
-
-      let avg = 0;
-      if (positiveMonths.length > 0) {
-        avg = Math.max(0, totalNet) / positiveMonths.length;
-      }
-      setAverageInvestment(avg);
+      setAverageInvestment(investmentPace(monthlyNetInvestment(res.data, currency)).average);
     } catch (err) {
       console.error("Error fetching transactions for compound interest widget", err);
     } finally {

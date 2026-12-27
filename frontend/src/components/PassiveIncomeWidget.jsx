@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { DollarSign, Calendar, HelpCircle } from 'lucide-react';
 import api from '../api';
+import { transactionValues } from '../investments';
 
 export default function PassiveIncomeWidget({ currency }) {
   const [loading, setLoading] = useState(true);
@@ -21,29 +22,14 @@ export default function PassiveIncomeWidget({ currency }) {
         // Ignoramos operaciones que no sean "Intereses"
         if (tx.type !== 'Intereses') return;
 
-        // Lógica inteligente para capturar el valor real de los intereses
-        // A veces el usuario carga 0 en cantidad y pone el interés en precio unitario, lo que deja el valor total en 0.
-        let rawTxValue = Number(tx.total_value) || 0;
-        if (rawTxValue === 0 && Number(tx.quantity) === 0 && Number(tx.price_per_unit) > 0) {
-          rawTxValue = Number(tx.price_per_unit);
-        }
-
-        let amountInBaseCurrency = rawTxValue;
-
-        // Convertir a moneda base (currency actual del dashboard)
-        if (currency === 'USD' && tx.operated_currency === 'ARS') {
-          amountInBaseCurrency = rawTxValue / (Number(tx.exchange_rate) || 1);
-        } else if (currency === 'ARS' && tx.operated_currency === 'USD') {
-          amountInBaseCurrency = rawTxValue * (Number(tx.exchange_rate) || 1);
-        }
-
+        const { total: amount } = transactionValues(tx, currency);
         interestTxs.push({
           id: tx.id,
           date: new Date(tx.timestamp),
           ticker: tx.ticker || 'Activo',
-          amount: amountInBaseCurrency
+          amount
         });
-        total += amountInBaseCurrency;
+        total += amount;
       });
 
       // Ordenar cronológicamente (más recientes primero)

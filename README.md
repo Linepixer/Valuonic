@@ -146,7 +146,7 @@ docker compose cp api:/app/alembic/versions/. backend/alembic/versions/
 
 The first command generates the migration inside the container. The second copies it into `backend/alembic/versions/` so you can review it and commit it.
 
-### Frontend lint (optional)
+### Frontend lint and tests (optional)
 
 This step needs Node.js 20.19+ or 22.12+ installed on your machine:
 
@@ -154,6 +154,7 @@ This step needs Node.js 20.19+ or 22.12+ installed on your machine:
 cd frontend
 npm ci
 npm run lint
+npm test
 ```
 
 ### Market data

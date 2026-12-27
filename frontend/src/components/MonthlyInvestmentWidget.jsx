@@ -2,62 +2,18 @@ import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { TrendingUp, Calendar, ArrowRight, HelpCircle } from 'lucide-react';
 import api from '../api';
+import { investmentPace, monthlyNetInvestment } from '../investments';
 
 export default function MonthlyInvestmentWidget({ currency }) {
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState([]);
-  const [average, setAverage] = useState(0);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
       const res = await api.get('/transactions/');
-      const transactions = res.data;
-
-      // Agrupar por mes (YYYY-MM) calculando el flujo neto: Compras (+) menos Ventas (-)
-      const monthlyData = {};
-
-      transactions.forEach(tx => {
-        const type = (tx.type || '').trim().toLowerCase();
-        // Solo computamos compras (inyección de capital) y ventas (desinversión/rescates)
-        if (type !== 'compra' && type !== 'venta') return;
-
-        const date = new Date(tx.timestamp);
-        const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-        const monthLabel = date.toLocaleDateString('es-AR', { month: 'short', year: 'numeric' });
-
-        let amountInBaseCurrency = Number(tx.total_value) || 0;
-
-        // Convertir a moneda base (currency actual del dashboard)
-        if (currency === 'USD' && tx.operated_currency === 'ARS') {
-          amountInBaseCurrency = (Number(tx.total_value) || 0) / (Number(tx.exchange_rate) || 1);
-        } else if (currency === 'ARS' && tx.operated_currency === 'USD') {
-          amountInBaseCurrency = (Number(tx.total_value) || 0) * (Number(tx.exchange_rate) || 1);
-        }
-
-        const netChange = type === 'compra' ? amountInBaseCurrency : -amountInBaseCurrency;
-
-        if (!monthlyData[monthKey]) {
-          monthlyData[monthKey] = { key: monthKey, label: monthLabel, amount: 0 };
-        }
-        monthlyData[monthKey].amount += netChange;
-      });
-
-      // Convertir a array y ordenar cronológicamente
-      const sortedData = Object.values(monthlyData).sort((a, b) => a.key.localeCompare(b.key));
-      setData(sortedData);
-
-      // Calcular promedio mensual sobre meses con aporte neto positivo
-      const positiveMonths = sortedData.filter(d => d.amount > 0);
-      const totalNet = sortedData.reduce((acc, curr) => acc + curr.amount, 0);
-
-      if (positiveMonths.length > 0) {
-        setAverage(Math.max(0, totalNet) / positiveMonths.length);
-      } else {
-        setAverage(0);
-      }
-
+      setData(monthlyNetInvestment(res.data, currency));
     } catch (err) {
       console.error("Error fetching transactions for widget", err);
     } finally {
@@ -90,6 +46,7 @@ export default function MonthlyInvestmentWidget({ currency }) {
   }
 
   const isEmpty = data.length === 0;
+  const { average, months: paceMonths } = investmentPace(data);
 
   // Stats para el modal
   const totalAmount = Math.max(0, data.reduce((acc, curr) => acc + curr.amount, 0));
@@ -108,13 +65,15 @@ export default function MonthlyInvestmentWidget({ currency }) {
           <div className="tooltip-container">
             <HelpCircle size={14} color="var(--text-muted)" style={{ cursor: 'help' }} />
             <div className="tooltip-content" style={{ bottom: '150%', left: '0', transform: 'translateX(-20%)', width: '250px' }}>
-              Mide el promedio de capital fresco que inyectás mensualmente a tu portafolio. Es el motor principal de tu riqueza a largo plazo.
+              Capital fresco que sumás por mes a tu portafolio, en promedio. Toma tus últimos 12 meses completos, incluidos los meses en los que no invertiste.
             </div>
           </div>
         </div>
 
         <div style={{ paddingBottom: '0.5rem', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-          <div className="text-muted" style={{ fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Promedio Mensual</div>
+          <div className="text-muted" style={{ fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+            Promedio mensual{paceMonths > 1 ? ` · últimos ${paceMonths} meses` : ''}
+          </div>
           <div className="font-semibold" style={{ fontSize: '1.25rem', color: 'var(--text-main)' }}>
             {formatCurrency(average)}
           </div>

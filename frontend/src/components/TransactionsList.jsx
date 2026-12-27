@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { RefreshCw, AlertTriangle, Trash2, X, ArrowDown, ArrowUp, ArrowUpDown, Filter } from 'lucide-react';
 import api from '../api';
 import { toLocalDate } from '../chartDates';
+import { transactionValues } from '../investments';
 
 const formatCurrency = (value, currency) => {
   let validCurrency = currency;
@@ -428,26 +429,8 @@ export default function TransactionsList({ currency, onTransactionDeleted, refre
             ) : (
               filteredTransactions.map(tx => {
                 const isCashInterest = tx.type.toLowerCase() === 'intereses' && Number(tx.quantity) === 0;
-                let total = Number(tx.total_value) || 0;
-                if (isCashInterest && total === 0 && Number(tx.price_per_unit) > 0) {
-                  total = Number(tx.price_per_unit);
-                }
-                let price = Number(tx.price_per_unit) || 0;
-                const opCurrency = tx.operated_currency || 'USD';
-
-                // Convert transaction values to match selected global currency
-                if (currency && opCurrency !== currency) {
-                  const rate = tx.exchange_rate || 1;
-                  if (currency === 'ARS' && opCurrency === 'USD') {
-                    price = price * rate;
-                    total = total * rate;
-                  } else if (currency === 'USD' && opCurrency === 'ARS') {
-                    price = price / rate;
-                    total = total / rate;
-                  }
-                }
-
-                const displayCurrency = currency || opCurrency;
+                const { price, total } = transactionValues(tx, currency);
+                const displayCurrency = currency || tx.operated_currency || 'USD';
                 const isProfit = ['compra', 'intereses'].includes(tx.type.toLowerCase());
 
                 return (
@@ -495,26 +478,8 @@ export default function TransactionsList({ currency, onTransactionDeleted, refre
         ) : (
           filteredTransactions.map(tx => {
             const isCashInterest = tx.type.toLowerCase() === 'intereses' && Number(tx.quantity) === 0;
-            let total = Number(tx.total_value) || 0;
-            if (isCashInterest && total === 0 && Number(tx.price_per_unit) > 0) {
-              total = Number(tx.price_per_unit);
-            }
-            let price = Number(tx.price_per_unit) || 0;
-            const opCurrency = tx.operated_currency || 'USD';
-
-            // Convert transaction values to match selected global currency
-            if (currency && opCurrency !== currency) {
-              const rate = tx.exchange_rate || 1;
-              if (currency === 'ARS' && opCurrency === 'USD') {
-                price = price * rate;
-                total = total * rate;
-              } else if (currency === 'USD' && opCurrency === 'ARS') {
-                price = price / rate;
-                total = total / rate;
-              }
-            }
-
-            const displayCurrency = currency || opCurrency;
+            const { price, total } = transactionValues(tx, currency);
+            const displayCurrency = currency || tx.operated_currency || 'USD';
             const isProfit = ['compra', 'intereses'].includes(tx.type.toLowerCase());
 
             return (

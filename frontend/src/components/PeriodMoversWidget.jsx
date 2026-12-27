@@ -1,12 +1,9 @@
 import { ArrowUpDown, ArrowUpRight, ArrowDownRight, ArrowRight, HelpCircle } from 'lucide-react';
+import { DOLLAR_PEGGED } from '../investments';
 import { formatPct, getPeriodGain } from '../periods';
 
 // Anything smaller prints as 0,00%, so it is shown as no movement instead of a rise or fall nobody can see.
 const MIN_VISIBLE_PCT = 0.005;
-
-// Same set as STABLECOINS in backend/app/services/portfolio_service.py. Their move is just the exchange rate,
-// which the dollar cards already show.
-const DOLLAR_PEGGED = new Set(['USD', 'USDT', 'USDC', 'DAI']);
 
 const MoverRow = ({ asset, pct, getName, onSelect }) => {
   const moved = pct !== null && Math.abs(pct) >= MIN_VISIBLE_PCT;
@@ -46,6 +43,7 @@ const MoverRow = ({ asset, pct, getName, onSelect }) => {
 export default function PeriodMoversWidget({ assets, period, periodLabel, currency, getName, onSelect, onViewAll }) {
   const isArs = currency === 'ARS';
   const rows = (assets || [])
+    // Their move is just the exchange rate, which the dollar cards already show.
     .filter(asset => !DOLLAR_PEGGED.has(asset.ticker.toUpperCase()))
     .map(asset => ({ asset, pct: getPeriodGain(asset.periods, period, isArs).pct }))
     // Biggest rise first; assets with nothing at stake in the period have no percentage and go last.
