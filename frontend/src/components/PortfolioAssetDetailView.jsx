@@ -34,6 +34,8 @@ export default function PortfolioAssetDetailView({ asset, currency, periodStarts
   const isArs = currency === 'ARS';
 
   const formatCurrency = (value) => {
+    // A ticker in the URL that is not in the portfolio has no figures to show.
+    if (!Number.isFinite(value)) return '—';
     return new Intl.NumberFormat('es-AR', {
       style: 'currency',
       currency: currency,

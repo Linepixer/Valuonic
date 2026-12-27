@@ -339,6 +339,10 @@ export default function Dashboard({ currency }) {
   const totalValue = isArs ? portfolio.total_value_ars : portfolio.total_value_usd;
   const shares = portfolioShares(portfolio.assets, isArs);
 
+  // The detail screens take their asset from the loaded data: a direct link only carries the ticker, and the navigation
+  // state keeps the price of the moment of the click even after a reload.
+  const withLoadedData = (asset, assets) => assets.find(a => a.ticker === asset.ticker.toUpperCase()) ?? asset;
+
   const { gain: totalGain, pct: totalGainPct } = getPeriodGain(portfolio.periods, period, isArs);
   const periodStart = portfolio.periods?.[period]?.start_date;
   const periodLabel = getPeriodLabel(period, periodStart, history[0]?.date);
@@ -778,7 +782,7 @@ export default function Dashboard({ currency }) {
 
       {activeTab === 'cotizacion_detalle' && selectedAsset && (
         <AssetDetailView
-          asset={selectedAsset}
+          asset={withLoadedData(selectedAsset, allAssets)}
           currency={currency}
           onBack={() => {
             if (location.state && location.state.tab === 'cotizacion_detalle') {
@@ -793,7 +797,7 @@ export default function Dashboard({ currency }) {
 
       {activeTab === 'portfolio_asset_detalle' && selectedAsset && (
         <PortfolioAssetDetailView
-          asset={selectedAsset}
+          asset={withLoadedData(selectedAsset, portfolio.assets)}
           currency={currency}
           periodStarts={portfolio?.periods}
           onBack={() => {

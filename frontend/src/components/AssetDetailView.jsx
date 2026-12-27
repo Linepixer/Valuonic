@@ -56,6 +56,8 @@ export default function AssetDetailView({ asset, currency, onBack }) {
   const dataKey = isArs ? 'price_ars' : 'price_usd';
 
   const formatCurrency = (value) => {
+    // An unknown ticker in the URL has no price to show.
+    if (!Number.isFinite(value)) return '—';
     return new Intl.NumberFormat('es-AR', {
       style: 'currency',
       currency: currency,
@@ -71,10 +73,7 @@ export default function AssetDetailView({ asset, currency, onBack }) {
     color = lastValue >= firstValue ? 'var(--profit)' : 'var(--loss)';
   }
 
-  // Determine current price (use from portfolio if available, else from asset endpoint)
-  const currentPrice = isArs
-    ? (asset.current_price_ars !== undefined ? asset.current_price_ars : 0)
-    : (asset.current_price_usd !== undefined ? asset.current_price_usd : 0);
+  const currentPrice = isArs ? asset.current_price_ars : asset.current_price_usd;
 
   return (
     <div style={{ paddingBottom: '2rem' }}>
