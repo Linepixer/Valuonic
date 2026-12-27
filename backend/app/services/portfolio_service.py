@@ -439,17 +439,12 @@ def get_portfolio_summary(db: Session, user_id: UUID) -> PortfolioSummary:
             potential_profit_ars=profit_ars,
             potential_profit_usd=profit_usd,
             profit_percentage_ars=profit_pct_ars,
-            profit_percentage_usd=profit_pct_usd,
-            portfolio_percentage=0.0
+            profit_percentage_usd=profit_pct_usd
         )
         portfolio_assets.append(p_asset)
         held_assets.append((asset_id, p_asset))
         end_values[asset_id] = (val_usd, val_ars)
 
-    for pa in portfolio_assets:
-        if total_portfolio_usd > 0:
-            pa.portfolio_percentage = (pa.total_value_usd / total_portfolio_usd) * 100
-            
     usd_flows = []
     ars_flows = []
     usd_flows_by_asset = defaultdict(list)

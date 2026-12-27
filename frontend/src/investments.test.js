@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { investmentPace, monthlyNetInvestment, transactionValues } from './investments.js';
+import { investmentPace, monthlyNetInvestment, portfolioShares, transactionValues } from './investments.js';
 
 const TODAY = new Date(2026, 11, 26);
 
@@ -58,4 +58,19 @@ test('other assets convert at the rate of their day', () => {
 test('old cash interest keeps its amount in the unit price', () => {
   const interest = tx('2026-07', 0, { type: 'Intereses', quantity: '0', price_per_unit: '0.33' });
   assert.equal(transactionValues(interest, 'USD').total, 0.33);
+});
+
+test('portfolio shares follow the currency on screen', () => {
+  // The same USD 100 each, but crypto converts to pesos at a higher dollar.
+  const assets = [
+    { ticker: 'SPY', total_value_usd: 100, total_value_ars: 150000 },
+    { ticker: 'BTC', total_value_usd: 100, total_value_ars: 250000 },
+  ];
+  assert.deepEqual(portfolioShares(assets, false), { SPY: 50, BTC: 50 });
+  assert.deepEqual(portfolioShares(assets, true), { SPY: 37.5, BTC: 62.5 });
+});
+
+test('an empty or worthless portfolio has no shares', () => {
+  assert.deepEqual(portfolioShares([], true), {});
+  assert.deepEqual(portfolioShares([{ ticker: 'SPY', total_value_usd: 0, total_value_ars: 0 }], true), { SPY: 0 });
 });

@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { portfolioShares } from '../investments';
 
 // Dark-mode optimized color palette
 const TICKER_COLORS = {
@@ -26,13 +27,10 @@ const TICKER_COLORS = {
 
 const DEFAULT_COLORS = ['#b07aa1', '#4e79a7', '#f28e2c', '#e15759', '#76b7b2', '#59a14f', '#edc948', '#ff9da7'];
 
-function PieChartComponent({ data }) {
-  const chartData = data
-    .filter(asset => asset.portfolio_percentage > 0)
-    .map(asset => ({
-      name: asset.ticker,
-      value: asset.portfolio_percentage,
-    }))
+function PieChartComponent({ data, isArs }) {
+  const chartData = Object.entries(portfolioShares(data, isArs))
+    .filter(([, share]) => share > 0)
+    .map(([ticker, share]) => ({ name: ticker, value: share }))
     .sort((a, b) => b.value - a.value);
 
   const isEmpty = chartData.length === 0;

@@ -11,6 +11,7 @@ import PeriodMoversWidget from './PeriodMoversWidget';
 import PieChartComponent from './PieChartComponent';
 import PortfolioChart from './PortfolioChart';
 import { toIsoDate } from '../chartDates';
+import { portfolioShares } from '../investments';
 import AssetDetailView from './AssetDetailView';
 import PortfolioAssetDetailView from './PortfolioAssetDetailView';
 import CategoryProgressBars from './CategoryProgressBars';
@@ -336,6 +337,7 @@ export default function Dashboard({ currency }) {
 
   const isArs = currency === 'ARS';
   const totalValue = isArs ? portfolio.total_value_ars : portfolio.total_value_usd;
+  const shares = portfolioShares(portfolio.assets, isArs);
 
   const { gain: totalGain, pct: totalGainPct } = getPeriodGain(portfolio.periods, period, isArs);
   const periodStart = portfolio.periods?.[period]?.start_date;
@@ -490,7 +492,7 @@ export default function Dashboard({ currency }) {
                 </h3>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '3rem', flexWrap: 'wrap' }}>
                   <div style={{ flex: '1', minWidth: '300px', maxWidth: '400px' }}>
-                    <PieChartComponent data={portfolio.assets} />
+                    <PieChartComponent data={portfolio.assets} isArs={isArs} />
                   </div>
                   <div style={{ flex: '1', minWidth: '300px', maxWidth: '500px' }}>
                     <CategoryProgressBars data={categoryData} currency={currency} />
@@ -577,7 +579,7 @@ export default function Dashboard({ currency }) {
                                 </span>
                               )}
                             </td>
-                            <td className="text-right text-muted">{asset.portfolio_percentage.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%</td>
+                            <td className="text-right text-muted">{formatPct(shares[asset.ticker])}%</td>
                           </tr>
                         )
                       }))}

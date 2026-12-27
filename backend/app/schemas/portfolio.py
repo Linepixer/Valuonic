@@ -30,9 +30,6 @@ class PortfolioAsset(BaseModel):
     profit_percentage_ars: float
     profit_percentage_usd: float
     
-    portfolio_percentage: float
-    target_percentage: float = 0.0
-    
     xirr_usd: float = 0.0
     xirr_ars: float = 0.0
 

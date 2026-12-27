@@ -64,3 +64,13 @@ export const investmentPace = (months, today = new Date()) => {
   const net = counted.reduce((sum, m) => sum + m.amount, 0);
   return { average: Math.max(0, net / counted.length), months: complete.length };
 };
+
+/**
+ * Weight of each asset in the portfolio, in percent, by ticker. It depends on the currency: each kind of asset converts
+ * at its own dollar, so crypto weighs a little more in pesos.
+ */
+export const portfolioShares = (assets, isArs) => {
+  const valueOf = (asset) => (isArs ? asset.total_value_ars : asset.total_value_usd);
+  const total = assets.reduce((sum, asset) => sum + valueOf(asset), 0);
+  return Object.fromEntries(assets.map(asset => [asset.ticker, total > 0 ? (valueOf(asset) / total) * 100 : 0]));
+};
