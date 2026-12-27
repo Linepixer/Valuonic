@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import { Upload, FileSpreadsheet, AlertCircle, CheckCircle2 } from 'lucide-react';
 import api from '../api';
+import Reveal from './Reveal';
 
 const formatDate = (dateString) => {
   const d = new Date(dateString);
@@ -224,7 +225,7 @@ export default function ImportTransactions({ onImportSuccess, onCancel, onDataCh
 
   if (importedCount !== null) {
     return (
-      <div className="card" style={{ padding: '4rem 2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', minHeight: '400px' }}>
+      <Reveal key="imported" className="card" style={{ padding: '4rem 2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', minHeight: '400px' }}>
         <div style={{ background: 'rgba(16, 185, 129, 0.1)', padding: '1rem', borderRadius: '50%', marginBottom: '1.5rem' }}>
           <CheckCircle2 size={48} color="var(--profit)" />
         </div>
@@ -239,12 +240,12 @@ export default function ImportTransactions({ onImportSuccess, onCancel, onDataCh
         >
           Volver a transacciones
         </button>
-      </div>
+      </Reveal>
     );
   }
 
   return (
-    <div className="card">
+    <Reveal className="card">
       <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '1.5rem' }}>
         <Upload size={24} color="var(--accent)" />
         Importar transacciones
@@ -472,6 +473,6 @@ export default function ImportTransactions({ onImportSuccess, onCancel, onDataCh
           )}
         </div>
       )}
-    </div>
+    </Reveal>
   );
 }

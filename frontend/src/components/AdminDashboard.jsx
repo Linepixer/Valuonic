@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Trash2, Shield, AlertTriangle, Loader2 } from 'lucide-react';
 import api from '../api';
 import CorporateEventsManager from './CorporateEventsManager';
+import Reveal from './Reveal';
 
 export default function AdminDashboard({ user }) {
   const [users, setUsers] = useState([]);
@@ -81,7 +82,7 @@ export default function AdminDashboard({ user }) {
         </div>
       </div>
 
-      <div className="card" style={{ padding: '0' }}>
+      <Reveal className="card" style={{ padding: '0' }} delay={0.15}>
         {loading ? (
           <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>Cargando usuarios...</div>
         ) : error ? (
@@ -197,7 +198,7 @@ export default function AdminDashboard({ user }) {
             </table>
           </div>
         )}
-      </div>
+      </Reveal>
 
       {/* Toggle Status Modal */}
       {confirmToggle && (

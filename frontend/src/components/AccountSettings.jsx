@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Trash2, AlertTriangle, Loader2 } from 'lucide-react';
 import api from '../api';
 import { useNavigate } from 'react-router-dom';
+import Reveal from './Reveal';
 
 export default function AccountSettings({ user }) {
   const [loadingTransactions, setLoadingTransactions] = useState(false);
@@ -60,7 +61,7 @@ export default function AccountSettings({ user }) {
       )}
 
       {/* Información de usuario */}
-      <div style={{
+      <Reveal style={{
         background: 'var(--bg-card)',
         border: '1px solid var(--border)',
         borderRadius: 'var(--radius-md)',
@@ -98,10 +99,10 @@ export default function AccountSettings({ user }) {
             </div>
           </div>
         </div>
-      </div>
+      </Reveal>
 
       {/* Gestión de datos y cuenta */}
-      <div style={{
+      <Reveal delay={0.15} style={{
         background: 'var(--bg-card)',
         border: '1px solid var(--border)',
         borderRadius: 'var(--radius-md)',
@@ -180,7 +181,7 @@ export default function AccountSettings({ user }) {
             </button>
           </div>
         </div>
-      </div>
+      </Reveal>
 
       {/* Modal Confirmación Borrar Transacciones */}
       {showDeleteTransactionsModal && (
