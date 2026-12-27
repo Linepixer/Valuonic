@@ -277,6 +277,7 @@ tbody tr:hover {
   justify-content: center;
   align-items: center;
   z-index: 1000;
+  animation: entry-fade 0.2s ease-out;
 }
 
 .modal-content {
@@ -288,6 +289,13 @@ tbody tr:hover {
   max-height: 90vh;
   overflow-y: auto;
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+  animation: modal-rise 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes modal-rise {
+  from {
+    transform: translateY(16px) scale(0.97);
+  }
 }
 
 /* Floating Action Button */
