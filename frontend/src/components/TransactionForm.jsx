@@ -219,8 +219,7 @@ export default function TransactionForm({ onTransactionAdded }) {
         total_value: parsedTotal,
         operated_currency: operatedCurrency,
         exchange_rate: exchangeRate ? parseFloat(exchangeRate) : null,
-        platform: platform || null,
-        notes: null
+        platform: platform || null
       });
       onTransactionAdded();
     } catch (err) {

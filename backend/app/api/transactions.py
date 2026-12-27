@@ -49,8 +49,7 @@ def create_transaction(
         total_value=tx_in.total_value,
         operated_currency=tx_in.operated_currency,
         exchange_rate=tx_in.exchange_rate,
-        platform=tx_in.platform,
-        notes=tx_in.notes
+        platform=tx_in.platform
     )
     if tx_in.timestamp:
         db_tx.timestamp = tx_in.timestamp

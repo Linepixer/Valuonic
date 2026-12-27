@@ -181,7 +181,6 @@ export default function ImportTransactions({ onImportSuccess, onCancel, onDataCh
           operated_currency: getValue("Divisa operada"),
           exchange_rate: null, // Will be resolved by the backend
           platform: getValue("Plataforma") || null,
-          notes: null,
           asset_type: "Stock"
         });
       }

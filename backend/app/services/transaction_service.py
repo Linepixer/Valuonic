@@ -88,7 +88,6 @@ def bulk_create_transactions(db: Session, user_id: UUID, txs_in: Iterable[Transa
             operated_currency=tx_in.operated_currency,
             exchange_rate=exchange_rate,
             platform=tx_in.platform,
-            notes=tx_in.notes,
         )
         if tx_in.timestamp:
             db_tx.timestamp = tx_in.timestamp

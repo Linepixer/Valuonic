@@ -19,7 +19,6 @@ class Transaction(Base):
     operated_currency = Column(String(10), nullable=True)
     exchange_rate = Column(Numeric(24, 8), nullable=True)
     platform = Column(String(100), nullable=True)
-    notes = Column(String(500), nullable=True)
 
     user = relationship("User")
     asset = relationship("Asset")

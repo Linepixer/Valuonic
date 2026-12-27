@@ -22,7 +22,6 @@ class TransactionBase(BaseModel):
     operated_currency: str | None = None
     exchange_rate: Decimal | None = None
     platform: str | None = None
-    notes: str | None = None
 
 class TransactionCreate(TransactionBase):
     ticker: str
