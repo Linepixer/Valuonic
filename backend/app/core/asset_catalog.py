@@ -22,6 +22,14 @@ SUPPORTED_ASSETS: dict[str, dict[str, str]] = {
 }
 
 
+# CEDEARs per share of the underlying, given to an asset when it is created. From then on assets.current_ratio rules,
+# since ratio changes registered in Admin update it, and Admin divides by it: a wrong one multiplies the holdings.
+# Source: BYMA's list of tradable CEDEARs as of 22/12/2026, https://cajadevalores.com.ar/Servicios/Cedears
+CEDEAR_RATIOS = {
+    "SPY": 60, "QQQ": 20, "GLD": 50, "DIA": 20, "NVDA": 24, "KO": 5, "MELI": 120, "AAPL": 20, "AMD": 10, "MSFT": 30,
+    "META": 24, "TSLA": 15, "GOOGL": 58, "AMZN": 144,
+}
+
 # BYMA tickers are capped at 5 characters, so a CEDEAR whose peso ticker already uses all 5 gets an abbreviated
 # dollar (MEP) line instead of ticker + "D".
 DOLLAR_LINE_TICKERS = {"GOOGL": "GOGLD"}

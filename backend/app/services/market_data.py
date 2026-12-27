@@ -95,8 +95,8 @@ def _import_corporate_events(db: Session, assets: Dict[str, Asset], rows: list) 
 
 
 def _import_cedear_ratios(assets: Dict[str, Asset], ratios: dict) -> int:
-    # Copied instead of rebuilt from the events: a fresh database starts every ratio at 1 (the seeding migration
-    # runs before the catalog assets exist), so only the source holds the real value.
+    # Copied instead of rebuilt from the events: a fresh database starts from the catalog's ratios, which may be older
+    # than the last change registered in the source.
     updated = 0
     for ticker, ratio in ratios.items():
         asset = assets.get(ticker)

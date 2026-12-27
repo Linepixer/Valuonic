@@ -1,12 +1,14 @@
 from sqlalchemy.orm import Session
 
-from app.core.asset_catalog import SUPPORTED_ASSETS
+from app.core.asset_catalog import CEDEAR_RATIOS, SUPPORTED_ASSETS
 from app.models.asset import Asset
 
 
 def _new_asset(ticker: str) -> Asset:
     spec = SUPPORTED_ASSETS[ticker]
-    return Asset(ticker=ticker, name=spec["name"], type=spec["type"], currency="USD")
+    return Asset(
+        ticker=ticker, name=spec["name"], type=spec["type"], currency="USD", current_ratio=CEDEAR_RATIOS.get(ticker, 1),
+    )
 
 
 def get_or_create_catalog_asset(db: Session, ticker: str) -> Asset:
