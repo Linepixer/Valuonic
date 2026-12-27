@@ -88,7 +88,10 @@ class DollarRatesTest(unittest.TestCase):
         self.refresh()
         self.assertAlmostEqual(PriceFetcher.fetch_asset_prices("XRP", "Criptomoneda")["ars"], 0.8 * 1760)
 
-    def test_after_a_restart_it_starts_from_the_stored_rates(self):
+    def restart(self):
+        """Empties the cache and runs the first warm-up against a database that has yesterday's prices."""
+        PriceFetcher._cached_rates = None
+        PriceFetcher._cached_asset_prices = {}
         engine = create_engine("sqlite://")
         self.addCleanup(engine.dispose)
         for model in (Asset, AssetPrice):
@@ -98,12 +101,32 @@ class DollarRatesTest(unittest.TestCase):
                 asset = Asset(ticker=ticker, name=ticker, type=kind, currency="USD")
                 db.add(asset)
                 db.flush()
-                db.add(AssetPrice(asset_id=asset.id, timestamp=datetime(2026, 12, 1, tzinfo=timezone.utc), price_usd=usd, price_ars=ars))
+                for day, factor in ((1, 2), (2, 1)):
+                    db.add(AssetPrice(
+                        asset_id=asset.id, timestamp=datetime(2026, 12, day, tzinfo=timezone.utc),
+                        price_usd=usd, price_ars=ars * factor,
+                    ))
             db.commit()
-        self.all_sources_down()
         with mock.patch.object(scheduler, "SessionLocal", lambda: Session(engine)):
             scheduler.warm_up_cache()
+
+    def test_after_a_restart_during_an_outage_it_uses_the_last_stored_prices(self):
+        self.all_sources_down()
+        self.restart()
         self.assertEqual(PriceFetcher.get_dollar_rates(), {"bolsa": 1600.0, "cripto": 1700.0, "blue": 1650.0})
+        self.assertEqual(PriceFetcher.get_asset_prices("SPY", "ETF"), {"usd": 10.0, "ars": 16000.0})
+        self.assertEqual(PriceFetcher.get_asset_prices("BTC", "Criptomoneda"), {"usd": 50000.0, "ars": 85000000.0})
+
+    def test_a_stored_price_is_not_taken_for_a_new_quote(self):
+        # The daily job saves what fetch_asset_prices returns, so it must stay None or old prices would repeat.
+        self.all_sources_down()
+        self.restart()
+        self.assertIsNone(PriceFetcher.fetch_asset_prices("SPY", "ETF"))
+
+    def test_after_a_normal_restart_live_quotes_win(self):
+        self.restart()
+        self.assertEqual(PriceFetcher.get_asset_prices("SPY", "ETF"), {"usd": 13.07, "ars": 21680.0})
+        self.assertEqual(PriceFetcher.get_dollar_rates()["blue"], 1685.0)
 
     def test_defaults_are_only_for_an_empty_database(self):
         self.all_sources_down()

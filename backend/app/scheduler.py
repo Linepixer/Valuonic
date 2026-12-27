@@ -10,7 +10,6 @@ from app.models.asset import Asset
 from app.models.asset_price import AssetPrice
 from app.services.price_alerts import notify_long_failures
 from app.services.price_fetcher import PriceFetcher
-from app.services.transaction_service import last_stored_rates
 
 logger = logging.getLogger(__name__)
 scheduler = AsyncIOScheduler(timezone=settings.APP_TIMEZONE)
@@ -51,6 +50,29 @@ def fetch_and_save_prices():
     finally:
         db.close()
 
+def restore_last_prices(db: Session) -> None:
+    """
+    The cache is lost on every restart. Refilling it from the price history lets a source that is down at that moment
+    fall back to its last price; otherwise its assets are worth 0 until it returns.
+    """
+    prices = {}
+    for asset in db.query(Asset).all():
+        last = (
+            db.query(AssetPrice)
+            .filter(AssetPrice.asset_id == asset.id, AssetPrice.price_usd > 0, AssetPrice.price_ars > 0)
+            .order_by(AssetPrice.timestamp.desc())
+            .first()
+        )
+        if last:
+            prices[asset.ticker.upper()] = {"usd": float(last.price_usd), "ars": float(last.price_ars)}
+
+    PriceFetcher._cached_asset_prices = {**prices, **PriceFetcher._cached_asset_prices}
+    PriceFetcher._cached_rates = {
+        name: prices[ticker]["ars"] / prices[ticker]["usd"]
+        for name, ticker in (("bolsa", "SPY"), ("cripto", "BTC"), ("blue", "USD"))
+        if ticker in prices
+    }
+
 def warm_up_cache():
     """
     Background job to keep the PriceFetcher cache hot.
@@ -60,8 +82,7 @@ def warm_up_cache():
     db: Session = SessionLocal()
     try:
         if PriceFetcher._cached_rates is None:
-            # Right after a restart: a source that is down starts from its last stored rate, not from a fixed number.
-            PriceFetcher._cached_rates = last_stored_rates(db)
+            restore_last_prices(db)
         PriceFetcher._cache_timestamp = 0
         PriceFetcher.get_dollar_rates()
         
