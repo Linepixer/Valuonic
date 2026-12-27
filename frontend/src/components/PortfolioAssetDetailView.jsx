@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowUpRight, ArrowDownRight, RefreshCw, AlertTriangle, Exte
 import api from '../api';
 import { getAssetIcon } from './AssetIcon';
 import PortfolioChart from './PortfolioChart';
+import Reveal from './Reveal';
 import { formatPct, getPeriodGain, getPeriodLabel } from '../periods';
 
 export default function PortfolioAssetDetailView({ asset, currency, periodStarts, onBack, onGoToMarket }) {
@@ -84,7 +85,7 @@ export default function PortfolioAssetDetailView({ asset, currency, periodStarts
         </button>
       </div>
 
-      <div className="card detail-card">
+      <Reveal key={currency} className="card detail-card">
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '2rem', marginBottom: '2.5rem' }}>
           {/* Columna Izquierda: Título y Valor Total */}
           <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
@@ -200,7 +201,7 @@ export default function PortfolioAssetDetailView({ asset, currency, periodStarts
             isGain={hasPeriods ? periodGain >= 0 : undefined}
           />
         )}
-      </div>
+      </Reveal>
     </div>
   );
 }

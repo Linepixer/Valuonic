@@ -5,6 +5,7 @@ import { axisDateFormatter, formatTooltipDate, toIsoDate } from '../chartDates';
 import api from '../api';
 import { adjustForSplits, visibleSplits } from '../splits';
 import { getAssetIcon } from './AssetIcon';
+import Reveal from './Reveal';
 
 const SPLIT_LABEL_WIDTH = 180;
 
@@ -120,7 +121,7 @@ export default function AssetDetailView({ asset, currency, onBack }) {
         </button>
       </div>
 
-      <div className="card detail-card">
+      <Reveal key={currency} className="card detail-card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '2rem', flexWrap: 'wrap', gap: '1rem' }}>
           <div>
             <h2 style={{ margin: '0 0 0.5rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '2rem' }}>
@@ -244,7 +245,7 @@ export default function AssetDetailView({ asset, currency, onBack }) {
             </ResponsiveContainer>
           </div>
         )}
-      </div>
+      </Reveal>
     </div>
   );
 }
