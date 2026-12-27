@@ -1,5 +1,5 @@
 import { Fragment, useContext, useEffect, useState } from 'react';
-import { ArrowUpRight, ArrowDownRight, RefreshCw, AlertTriangle, Plus, X, Upload, Download, HelpCircle } from 'lucide-react';
+import { ArrowUpRight, ArrowDownRight, RefreshCw, AlertTriangle, Plus, X, Upload, HelpCircle } from 'lucide-react';
 import { AreaChart, Area, YAxis } from 'recharts';
 import api from '../api';
 import TransactionForm from './TransactionForm';
@@ -251,65 +251,6 @@ export default function Dashboard({ currency }) {
       setError('Error al cargar los datos. Intenta iniciar sesión nuevamente.');
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleExportCSV = async () => {
-    try {
-      const response = await api.get('/transactions/');
-      const transactions = response.data;
-
-      if (!transactions || transactions.length === 0) {
-        alert('No hay transacciones para exportar.');
-        return;
-      }
-
-      const EXPECTED_HEADERS = [
-        "Fecha",
-        "Activo",
-        "Tipo",
-        "Cantidad",
-        "Precio unitario",
-        "Divisa operada",
-        "Plataforma"
-      ];
-
-      let csvContent = EXPECTED_HEADERS.join(',') + '\n';
-
-      transactions.forEach(tx => {
-        // Local time, the one the import reads, so an exported file imports back unchanged.
-        const dateObj = new Date(tx.timestamp);
-        const day = String(dateObj.getDate()).padStart(2, '0');
-        const month = String(dateObj.getMonth() + 1).padStart(2, '0');
-        const year = dateObj.getFullYear();
-        const hours = String(dateObj.getHours()).padStart(2, '0');
-        const minutes = String(dateObj.getMinutes()).padStart(2, '0');
-
-        const fecha = `${day}/${month}/${year} ${hours}:${minutes}`;
-        const activo = tx.ticker || '';
-        const tipo = tx.type || '';
-        const isCashInterest = tipo.toLowerCase() === 'intereses' && (Number(tx.quantity) || 0) === 0;
-        const cantidad = Number(tx.quantity) || 0;
-        const precio = isCashInterest
-          ? (Number(tx.total_value) || Number(tx.price_per_unit) || 0)
-          : (Number(tx.price_per_unit) || 0);
-        const divisa = tx.operated_currency || 'USD';
-        const plataforma = tx.platform || '';
-
-        csvContent += `${fecha},${activo},${tipo},${cantidad},${precio},${divisa},${plataforma}\n`;
-      });
-
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', 'transactions.csv');
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-    } catch (err) {
-      console.error('Error exportando CSV:', err);
-      alert('Hubo un error al exportar las transacciones.');
     }
   };
 
@@ -839,14 +780,11 @@ export default function Dashboard({ currency }) {
               currency={currency}
               onTransactionDeleted={fetchData}
               refreshTrigger={refreshTransactions}
-              headerActions={[
-                <button key="export" className="btn-secondary" onClick={handleExportCSV} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '0.75rem' }} title="Exportar CSV">
-                  <Download size={18} /> <span className="hide-on-mobile">Exportar CSV</span>
-                </button>,
-                <button key="import" className="btn-secondary" onClick={() => navigateTo('transactions', null, true)} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '0.75rem' }} title="Importar CSV">
+              importButton={
+                <button className="btn-secondary" onClick={() => navigateTo('transactions', null, true)} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '0.75rem' }} title="Importar CSV">
                   <Upload size={18} /> <span className="hide-on-mobile">Importar CSV</span>
                 </button>
-              ]}
+              }
             />
           </>
         )

@@ -1,8 +1,9 @@
 import { useState, useEffect, useMemo } from 'react';
-import { RefreshCw, AlertTriangle, Trash2, X, ArrowDown, ArrowUp, ArrowUpDown, Filter } from 'lucide-react';
+import { RefreshCw, AlertTriangle, Trash2, X, ArrowDown, ArrowUp, ArrowUpDown, Filter, Download } from 'lucide-react';
 import api from '../api';
 import { toLocalDate } from '../chartDates';
 import { transactionValues } from '../investments';
+import { transactionsToCsv } from '../transactionsCsv';
 import Reveal from './Reveal';
 
 const formatCurrency = (value, currency) => {
@@ -45,7 +46,7 @@ const formatDate = (dateString) => {
   }).format(d);
 }
 
-export default function TransactionsList({ currency, onTransactionDeleted, refreshTrigger, headerActions }) {
+export default function TransactionsList({ currency, onTransactionDeleted, refreshTrigger, importButton }) {
   const [loading, setLoading] = useState(true);
   const [transactions, setTransactions] = useState([]);
   const [error, setError] = useState('');
@@ -147,16 +148,18 @@ export default function TransactionsList({ currency, onTransactionDeleted, refre
           valB = b.type;
           break;
         case 'quantity':
-          valA = a.quantity;
-          valB = b.quantity;
+          // The API sends decimals as text, which would sort 7500 above 50000.
+          valA = Number(a.quantity);
+          valB = Number(b.quantity);
           break;
         case 'price':
-          valA = a.price_per_unit;
-          valB = b.price_per_unit;
+          // As shown: the stored amounts mix pesos and dollars.
+          valA = transactionValues(a, currency).price;
+          valB = transactionValues(b, currency).price;
           break;
         case 'total':
-          valA = a.total_value;
-          valB = b.total_value;
+          valA = transactionValues(a, currency).total;
+          valB = transactionValues(b, currency).total;
           break;
         default:
           valA = new Date(a.timestamp).getTime();
@@ -166,7 +169,20 @@ export default function TransactionsList({ currency, onTransactionDeleted, refre
       if (valA > valB) return sortDirection === 'asc' ? 1 : -1;
       return 0;
     });
-  }, [transactions, filterTicker, filterType, filterPlatform, dateRange, sortField, sortDirection]);
+  }, [transactions, currency, filterTicker, filterType, filterPlatform, dateRange, sortField, sortDirection]);
+
+  const handleExport = () => {
+    if (filteredTransactions.length === 0) {
+      alert('No hay transacciones para exportar.');
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([transactionsToCsv(filteredTransactions)], { type: 'text/csv;charset=utf-8;' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'transactions.csv';
+    link.click();
+    URL.revokeObjectURL(url);
+  };
 
   const handleSort = (field) => {
     if (sortField === field) {
@@ -297,11 +313,17 @@ export default function TransactionsList({ currency, onTransactionDeleted, refre
     (filterPlatform !== 'ALL' ? 1 : 0) +
     ((dateRange.start || dateRange.end) ? 1 : 0);
 
+  const exportButton = (
+    <button className="btn-secondary" onClick={handleExport} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '0.75rem' }} title="Exportar las transacciones que se ven">
+      <Download size={18} /> <span className="hide-on-mobile">Exportar CSV</span>
+    </button>
+  );
+
   return (
     <>
       {/* Top Action Bar (Filters + Buttons) - Mobile */}
       <div className="mobile-only-filters" style={{ display: 'flex', flexDirection: 'row', gap: '0.5rem', marginBottom: '1rem', alignItems: 'center' }}>
-        {headerActions && headerActions[1]}
+        {importButton}
         <button
           className="btn-secondary"
           style={{ flex: 1, padding: '0.75rem', display: 'flex', justifyContent: 'center', gap: '0.5rem', alignItems: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
@@ -309,7 +331,7 @@ export default function TransactionsList({ currency, onTransactionDeleted, refre
         >
           <Filter size={18} style={{ flexShrink: 0 }} /> <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{activeFiltersCount > 0 ? (activeFiltersCount === 1 ? '1 filtro aplicado' : `${activeFiltersCount} filtros aplicados`) : 'Filtrar transacciones'}</span>
         </button>
-        {headerActions && headerActions[0]}
+        {exportButton}
       </div>
 
       {/* Mobile Bottom Sheet for Filters */}
@@ -404,11 +426,10 @@ export default function TransactionsList({ currency, onTransactionDeleted, refre
         </div>
 
         {/* Export/Import buttons right-aligned */}
-        {headerActions && (
-          <div style={{ display: 'flex', gap: '10px' }}>
-            {headerActions}
-          </div>
-        )}
+        <div style={{ display: 'flex', gap: '10px' }}>
+          {exportButton}
+          {importButton}
+        </div>
       </div>
 
       {/* Empty space where the modal overlay used to be */}
