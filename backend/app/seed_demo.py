@@ -80,8 +80,8 @@ def main() -> int:
     try:
         ensure_catalog_assets(db)
 
-        # Market data goes first: importing the demo's ARS operations needs the dollar rate of each date.
-        print("Bajando precios e historia del dólar ...")
+        # Market data goes first: importing the demo's ARS operations takes each date's dollar rate from the prices.
+        print("Bajando precios ...")
         try:
             print(describe(sync(db)))
         except SyncError as exc:

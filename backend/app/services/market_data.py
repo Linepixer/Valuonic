@@ -1,6 +1,6 @@
 """
-Public market-data snapshot: daily asset prices, the historical dollar rate used to value ARS imports, and the
-corporate events (splits and CEDEAR ratio changes) with each asset's current CEDEAR ratio.
+Public market-data snapshot: daily asset prices, and the corporate events (splits and CEDEAR ratio changes) with
+each asset's current CEDEAR ratio.
 
 Production serves it at GET /public/market-data and fresh development databases import it with
 `python -m app.sync_prices`, so both sides of the format live here. Old clones keep calling the endpoint,
@@ -18,11 +18,10 @@ from app.core.asset_catalog import SUPPORTED_ASSETS
 from app.models.asset import Asset
 from app.models.asset_price import AssetPrice
 from app.models.corporate_event import CorporateEvent, HOLDINGS_MULTIPLIER_TYPES
-from app.models.exchange_rate import ExchangeRateHistory
 from app.services.catalog_service import ensure_catalog_assets
-from app.services.transaction_service import HISTORICAL_RATE_TYPE
 
-MARKET_DATA_VERSION = 1
+# 2: dropped "dollar_rates"; imports now get the dollar from the prices themselves.
+MARKET_DATA_VERSION = 2
 
 
 def build_market_data(db: Session) -> dict:
@@ -40,13 +39,6 @@ def build_market_data(db: Session) -> dict:
     for row in rows:
         daily[tickers_by_id[row.asset_id]][row.timestamp.date()] = (float(row.price_usd), float(row.price_ars))
 
-    rates = (
-        db.query(ExchangeRateHistory)
-        .filter(ExchangeRateHistory.rate_type == HISTORICAL_RATE_TYPE)
-        .order_by(ExchangeRateHistory.timestamp)
-        .all()
-    )
-
     events = (
         db.query(CorporateEvent)
         .filter(CorporateEvent.asset_id.in_(tickers_by_id.keys()), CorporateEvent.type.in_(HOLDINGS_MULTIPLIER_TYPES))
@@ -61,9 +53,6 @@ def build_market_data(db: Session) -> dict:
             ticker: [[day.isoformat(), usd, ars] for day, (usd, ars) in sorted(days.items())]
             for ticker, days in sorted(daily.items())
         },
-        # Exact timestamps, not days, exported as stored. Imports pick the latest rate of each operation's day or before.
-        "dollar_rates": [[rate.timestamp.isoformat(), float(rate.rate_value)] for rate in rates],
-        # Added in place, without a version bump: old clones read only the keys above and ignore these two.
         "corporate_events": [
             [tickers_by_id[event.asset_id], event.type, event.ratio, event.timestamp.date().isoformat()]
             for event in events
@@ -121,7 +110,7 @@ def _import_cedear_ratios(assets: Dict[str, Asset], ratios: dict) -> int:
 
 def import_market_data(db: Session, data: dict) -> dict:
     """
-    Adds the days, rates and corporate events this database lacks; existing rows are never touched. The CEDEAR
+    Adds the days and corporate events this database lacks; existing rows are never touched. The CEDEAR
     ratios are the exception: they are copied from the source.
     """
     if data.get("version") != MARKET_DATA_VERSION:
@@ -155,28 +144,12 @@ def import_market_data(db: Session, data: dict) -> dict:
             ))
             prices_added += 1
 
-    existing_rates = {
-        (ts, Decimal(str(value)).normalize())
-        for ts, value in db.query(ExchangeRateHistory.timestamp, ExchangeRateHistory.rate_value)
-        .filter(ExchangeRateHistory.rate_type == HISTORICAL_RATE_TYPE)
-    }
-    rates_added = 0
-    for ts_iso, value in data.get("dollar_rates", []):
-        ts = datetime.fromisoformat(ts_iso)
-        rate = Decimal(str(value))
-        if (ts, rate.normalize()) in existing_rates:
-            continue
-        db.add(ExchangeRateHistory(timestamp=ts, rate_type=HISTORICAL_RATE_TYPE, rate_value=rate))
-        existing_rates.add((ts, rate.normalize()))
-        rates_added += 1
-
     events_added, event_conflicts = _import_corporate_events(db, assets, data.get("corporate_events", []))
     ratios_updated = _import_cedear_ratios(assets, data.get("cedear_ratios", {}))
 
     db.commit()
     return {
         "prices_added": prices_added,
-        "rates_added": rates_added,
         "events_added": events_added,
         "event_conflicts": event_conflicts,
         "ratios_updated": ratios_updated,

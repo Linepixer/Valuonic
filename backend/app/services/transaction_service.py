@@ -1,50 +1,54 @@
 from datetime import datetime, time, timedelta, timezone
 from decimal import Decimal
-from typing import Iterable
+from typing import Iterable, Optional
 from uuid import UUID
 
 from sqlalchemy import desc
 from sqlalchemy.orm import Session
 
-from app.core.asset_catalog import normalize_ticker
+from app.core.asset_catalog import MEP_REFERENCE, dollar_reference_ticker, normalize_ticker
 from app.core.dates import local_date
-from app.models.exchange_rate import ExchangeRateHistory
+from app.models.asset import Asset
+from app.models.asset_price import AssetPrice
 from app.models.transaction import Transaction
 from app.schemas.transaction import TransactionCreate
 from app.services.catalog_service import get_or_create_catalog_asset
 
-HISTORICAL_RATE_TYPE = "historico"
-
 
 def rates_cutoff(timestamp: datetime) -> datetime:
     """
-    Rates stored before this instant belong to the operation's day or earlier. They mark their day at 00:00 UTC,
+    Prices stored before this instant belong to the operation's day or earlier. They mark their day at 00:00 UTC,
     still the evening before in APP_TIMEZONE, so comparing instants would give an operation made after 21:00 in
     Buenos Aires the next day's rate.
     """
     return datetime.combine(local_date(timestamp) + timedelta(days=1), time.min, tzinfo=timezone.utc)
 
 
-def resolve_historical_rate(db: Session, timestamp: datetime) -> Decimal:
-    """Dollar rate of the operation's day, used to value imported ARS operations in USD."""
-    closest = (
-        db.query(ExchangeRateHistory)
-        .filter(
-            ExchangeRateHistory.rate_type == HISTORICAL_RATE_TYPE,
-            ExchangeRateHistory.timestamp < rates_cutoff(timestamp),
+def resolve_historical_rate(db: Session, ticker: str, timestamp: datetime) -> Optional[Decimal]:
+    """
+    Dollar rate of the operation's day for that kind of asset, taken from the daily prices. Days without a price
+    (weekends, holidays) use the last one before. None only when there is no price history at all.
+    """
+    def prices_of(reference: str):
+        return (
+            db.query(AssetPrice)
+            .join(Asset, Asset.id == AssetPrice.asset_id)
+            .filter(Asset.ticker == reference, AssetPrice.price_usd > 0, AssetPrice.price_ars > 0)
         )
-        .order_by(desc(ExchangeRateHistory.timestamp))
-        .first()
-    )
-    if closest:
-        return closest.rate_value
-    earliest = (
-        db.query(ExchangeRateHistory)
-        .filter(ExchangeRateHistory.rate_type == HISTORICAL_RATE_TYPE)
-        .order_by(ExchangeRateHistory.timestamp)
-        .first()
-    )
-    return earliest.rate_value if earliest else Decimal(1)
+
+    # The MEP history is the longest, so it covers operations older than the reference's first price.
+    for reference in (dollar_reference_ticker(ticker), MEP_REFERENCE):
+        price = (
+            prices_of(reference)
+            .filter(AssetPrice.timestamp < rates_cutoff(timestamp))
+            .order_by(desc(AssetPrice.timestamp))
+            .first()
+        )
+        if price:
+            return price.price_ars / price.price_usd
+
+    earliest = prices_of(MEP_REFERENCE).order_by(AssetPrice.timestamp).first()
+    return earliest.price_ars / earliest.price_usd if earliest else None
 
 
 def bulk_create_transactions(db: Session, user_id: UUID, txs_in: Iterable[TransactionCreate]) -> int:
@@ -58,7 +62,7 @@ def bulk_create_transactions(db: Session, user_id: UUID, txs_in: Iterable[Transa
 
         exchange_rate = tx_in.exchange_rate
         if not exchange_rate and tx_in.timestamp:
-            exchange_rate = resolve_historical_rate(db, tx_in.timestamp)
+            exchange_rate = resolve_historical_rate(db, ticker, tx_in.timestamp)
 
         db_tx = Transaction(
             user_id=user_id,

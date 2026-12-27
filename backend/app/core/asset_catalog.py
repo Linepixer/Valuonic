@@ -27,6 +27,12 @@ SUPPORTED_ASSETS: dict[str, dict[str, str]] = {
 DOLLAR_LINE_TICKERS = {"GOOGL": "GOGLD"}
 
 
+# Each kind of asset trades at its own dollar: banknotes at the blue, crypto at the crypto dollar and CEDEARs at the
+# MEP. These assets are priced daily in both currencies, so ARS / USD gives that day's rate without storing it apart.
+MEP_REFERENCE = "SPY"
+DOLLAR_REFERENCES = {"Fiat": "USD", "Criptomoneda": "BTC"}
+
+
 def normalize_ticker(ticker: str) -> str:
     return ticker.strip().upper()
 
@@ -34,3 +40,8 @@ def normalize_ticker(ticker: str) -> str:
 def dollar_line_ticker(ticker: str) -> str:
     """BYMA ticker of a CEDEAR's dollar (MEP) line."""
     return DOLLAR_LINE_TICKERS.get(ticker, f"{ticker}D")
+
+
+def dollar_reference_ticker(ticker: str) -> str:
+    """Asset whose daily price gives the dollar rate to convert an operation on `ticker` with."""
+    return DOLLAR_REFERENCES.get(SUPPORTED_ASSETS[ticker]["type"], MEP_REFERENCE)

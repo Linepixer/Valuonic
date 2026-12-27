@@ -1,6 +1,6 @@
 """
-Brings this database's price and dollar-rate history, corporate events and CEDEAR ratios up to date from a
-Valuonic instance's public market data.
+Brings this database's price history, corporate events and CEDEAR ratios up to date from a Valuonic
+instance's public market data.
 
     docker compose exec api python -m app.sync_prices
 
@@ -52,7 +52,6 @@ def sync(db: Session) -> dict:
 def describe(summary: dict) -> str:
     lines = [
         f"Precios nuevos: {summary['prices_added']} ({', '.join(summary['tickers']) or 'ningún activo'})",
-        f"Cotizaciones del dólar nuevas: {summary['rates_added']}",
         f"Eventos corporativos nuevos: {summary['events_added']}",
         f"Ratios de CEDEAR actualizados: {summary['ratios_updated']}",
     ]
