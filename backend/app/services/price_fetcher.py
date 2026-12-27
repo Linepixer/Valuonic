@@ -5,7 +5,7 @@ import time
 import re
 from typing import Dict, Optional
 
-from app.core.asset_catalog import dollar_line_ticker
+from app.core.asset_catalog import MEP_REFERENCE, dollar_line_ticker
 from app.services.price_alerts import QuoteFailureTracker
 
 NO_PRICE = {"usd": 0.0, "ars": 0.0}
@@ -44,18 +44,34 @@ class PriceFetcher:
         return None
 
     @staticmethod
+    def _fetch_mep() -> Optional[float]:
+        """
+        MEP dollar implied by a CEDEAR's peso and dollar lines on IOL, the same one operations are converted with.
+        Both are scraped here because get_asset_prices needs these rates, and fills a missing dollar line with the
+        crypto dollar.
+        """
+        ars = PriceFetcher._scrape_iol_specific(MEP_REFERENCE)
+        usd = PriceFetcher._scrape_iol_specific(dollar_line_ticker(MEP_REFERENCE))
+        if not (PriceFetcher._is_valid_price(ars) and PriceFetcher._is_valid_price(usd)):
+            return None
+        return ars / usd
+
+    @staticmethod
     def get_dollar_rates() -> Dict[str, float]:
         """
-        Fetches current ARS/USD exchange rates from DolarHoy and Bitso.
+        Fetches current ARS/USD exchange rates from IOL, DolarHoy and Bitso.
         """
         now = time.time()
         if PriceFetcher._cached_rates and (now - PriceFetcher._cache_timestamp < PriceFetcher._CACHE_TTL):
             return PriceFetcher._cached_rates
 
         rates = {"bolsa": 1499.0, "cripto": 1541.0, "blue": 1500.0}
+        if PriceFetcher._cached_rates:
+            # If IOL fails, the last MEP is closer to the truth than the default.
+            rates["bolsa"] = PriceFetcher._cached_rates["bolsa"]
         
         sources = {
-            "bolsa": ("Dólar MEP (DolarHoy)", lambda: PriceFetcher._scrape_dolarhoy("https://dolarhoy.com/cotizaciondolarbolsa")),
+            "bolsa": (f"Dólar MEP (IOL, {MEP_REFERENCE})", PriceFetcher._fetch_mep),
             "blue": ("Dólar blue (DolarHoy)", lambda: PriceFetcher._scrape_dolarhoy("https://dolarhoy.com/cotizaciondolarblue")),
             "cripto": ("Dólar cripto (Bitso usdt_ars)", lambda: PriceFetcher._fetch_bitso("usdt_ars")),
         }

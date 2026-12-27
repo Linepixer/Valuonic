@@ -7,7 +7,7 @@ Track your investments in Argentine pesos and US dollars at the same time. Valuo
 ## Features
 
 - **Two currencies at once:** every value shown in both ARS and USD.
-- **Live prices:** CEDEARs and ETFs from IOL, crypto from Bitso, dollar rates from DolarHoy.
+- **Live prices:** CEDEARs and ETFs from IOL, crypto from Bitso. The MEP dollar comes from SPY on IOL, the crypto one from Bitso and the blue from DolarHoy.
 - **Gains by period:** last week, month, year or all time, excluding the money you put in.
 - **Metrics:** annualized return (XIRR), monthly investment pace, interest earned and a growth projection.
 - **Also included:** CSV import, email or Google sign-in, and an admin panel.
