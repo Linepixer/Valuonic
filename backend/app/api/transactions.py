@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, status
 from typing import Annotated, List
 from sqlalchemy.orm import Session
@@ -7,11 +9,11 @@ from app.database import get_db
 from app.api.dependencies import get_current_user
 from app.models.user import User
 from app.models.transaction import Transaction
-from app.schemas.transaction import TransactionCreate, TransactionResponse
+from app.schemas.transaction import ExchangeRateResponse, TransactionCreate, TransactionResponse
 from app.core.asset_catalog import SUPPORTED_ASSETS, normalize_ticker
 from app.core.rate_limit import limiter
 from app.services.catalog_service import get_or_create_catalog_asset
-from app.services.transaction_service import bulk_create_transactions
+from app.services.transaction_service import bulk_create_transactions, suggested_exchange_rate
 
 router = APIRouter(
     prefix="/transactions",
@@ -91,6 +93,14 @@ def get_transactions(
         setattr(tx, "asset_type", tx.asset.type if tx.asset else "Unknown")
         
     return transactions
+
+@router.get("/exchange-rate", response_model=ExchangeRateResponse, dependencies=[Depends(get_current_user)])
+def get_exchange_rate(ticker: str, day: date, db: Session = Depends(get_db)):
+    """Dollar rate to convert an operation on that asset and day with; the form suggests it."""
+    ticker = normalize_ticker(ticker)
+    _reject_unsupported({ticker})
+    rate = suggested_exchange_rate(db, ticker, day)
+    return {"rate": round(float(rate), 2) if rate is not None else None}
 
 @router.delete("/all", status_code=status.HTTP_204_NO_CONTENT)
 def delete_all_transactions(

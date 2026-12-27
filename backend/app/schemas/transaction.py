@@ -28,6 +28,10 @@ class TransactionCreate(TransactionBase):
     ticker: str
     asset_type: str = "Stock" # "Stock", "Crypto", etc.
 
+class ExchangeRateResponse(BaseModel):
+    # None when there is no price history to take it from.
+    rate: float | None
+
 class TransactionResponse(TransactionCreate):
     id: UUID
     timestamp: datetime

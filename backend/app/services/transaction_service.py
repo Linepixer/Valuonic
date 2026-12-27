@@ -1,4 +1,4 @@
-from datetime import datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from typing import Iterable, Optional
 from uuid import UUID
@@ -6,13 +6,14 @@ from uuid import UUID
 from sqlalchemy import desc
 from sqlalchemy.orm import Session
 
-from app.core.asset_catalog import MEP_REFERENCE, dollar_reference_ticker, normalize_ticker
-from app.core.dates import local_date
+from app.core.asset_catalog import MEP_REFERENCE, SUPPORTED_ASSETS, dollar_reference_ticker, normalize_ticker
+from app.core.dates import APP_TZ, local_date, today
 from app.models.asset import Asset
 from app.models.asset_price import AssetPrice
 from app.models.transaction import Transaction
 from app.schemas.transaction import TransactionCreate
 from app.services.catalog_service import get_or_create_catalog_asset
+from app.services.price_fetcher import PriceFetcher
 
 
 def rates_cutoff(timestamp: datetime) -> datetime:
@@ -49,6 +50,19 @@ def resolve_historical_rate(db: Session, ticker: str, timestamp: datetime) -> Op
 
     earliest = prices_of(MEP_REFERENCE).order_by(AssetPrice.timestamp).first()
     return earliest.price_ars / earliest.price_usd if earliest else None
+
+
+def suggested_exchange_rate(db: Session, ticker: str, day: date) -> Optional[Decimal]:
+    """
+    Dollar rate the manual form proposes: the one an import would get for that day, or the live one for today, whose
+    price is not stored until the evening.
+    """
+    if day >= today():
+        reference = dollar_reference_ticker(ticker)
+        live = PriceFetcher.get_asset_prices(reference, SUPPORTED_ASSETS[reference]["type"])
+        if live["usd"] > 0 and live["ars"] > 0:
+            return Decimal(str(live["ars"])) / Decimal(str(live["usd"]))
+    return resolve_historical_rate(db, ticker, datetime.combine(day, time(12), tzinfo=APP_TZ))
 
 
 def bulk_create_transactions(db: Session, user_id: UUID, txs_in: Iterable[TransactionCreate]) -> int:

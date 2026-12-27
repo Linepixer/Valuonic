@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import api from '../api';
+import { toLocalDate } from '../chartDates';
 
-// Bought with the MEP dollar, so the form suggests the "bolsa" rate for them.
+// Bought with the MEP dollar, unlike crypto and banknotes; the rate itself comes from the API.
 const CEDEARS = ['SPY', 'QQQ', 'GLD', 'DIA', 'NVDA', 'KO', 'MELI', 'AAPL', 'AMD', 'MSFT', 'META', 'TSLA', 'GOOGL', 'AMZN'];
 
-export default function TransactionForm({ onTransactionAdded, exchangeRates }) {
+export default function TransactionForm({ onTransactionAdded }) {
   const [timestamp, setTimestamp] = useState('');
   const [ticker, setTicker] = useState('');
   const [type, setType] = useState('Compra');
@@ -13,6 +14,7 @@ export default function TransactionForm({ onTransactionAdded, exchangeRates }) {
   const [totalValue, setTotalValue] = useState('');
   const [operatedCurrency, setOperatedCurrency] = useState('ARS');
   const [exchangeRate, setExchangeRate] = useState('');
+  const [loadingRate, setLoadingRate] = useState(false);
   const [platform, setPlatform] = useState('');
 
   const [loading, setLoading] = useState(false);
@@ -24,18 +26,34 @@ export default function TransactionForm({ onTransactionAdded, exchangeRates }) {
     setTimestamp(now.toISOString().slice(0, 16));
   }, []);
 
-  useEffect(() => {
-    if (!exchangeRates || !ticker) {
-      setExchangeRate('');
-      return;
-    }
-    let rate = '';
-    if (['BTC', 'XRP', 'USDT'].includes(ticker)) rate = exchangeRates.cripto;
-    else if (CEDEARS.includes(ticker)) rate = exchangeRates.bolsa;
-    else rate = exchangeRates.blue;
+  const operationDay = timestamp.slice(0, 10);
 
-    if (rate) setExchangeRate(rate);
-  }, [ticker, exchangeRates]);
+  // Suggests the dollar of that asset and day. The field is emptied first so the operation can't be saved with the
+  // rate of the previous date while the new one arrives.
+  useEffect(() => {
+    setExchangeRate('');
+    setLoadingRate(false);
+    // Typing a year by hand goes through 0002, 0020 and 0202 before 2025.
+    if (!ticker || !operationDay || operationDay < '2000') return;
+
+    let cancelled = false;
+    setLoadingRate(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await api.get('/transactions/exchange-rate', { params: { ticker, day: operationDay } });
+        // Whatever was typed meanwhile wins over the suggestion.
+        if (!cancelled && res.data.rate) setExchangeRate(prev => prev === '' ? String(res.data.rate) : prev);
+      } catch (err) {
+        console.error('Error fetching the exchange rate:', err);
+      } finally {
+        if (!cancelled) setLoadingRate(false);
+      }
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [ticker, operationDay]);
 
   const TICKERS = ['USD', ...CEDEARS, 'BTC', 'XRP', 'USDT'];
   const OPERATIONS = ['Compra', 'Intereses', 'Venta', 'Fee de Red'];
@@ -45,9 +63,11 @@ export default function TransactionForm({ onTransactionAdded, exchangeRates }) {
 
   const getExchangeRateLabel = () => {
     if (!ticker) return 'Cotización del Dólar';
-    if (['BTC', 'XRP', 'USDT'].includes(ticker)) return 'Cotización del Dólar Cripto';
-    if (CEDEARS.includes(ticker)) return 'Cotización del Dólar Bolsa';
-    return 'Cotización del Dólar Blue';
+    let name = 'Blue';
+    if (['BTC', 'XRP', 'USDT'].includes(ticker)) name = 'Cripto';
+    else if (CEDEARS.includes(ticker)) name = 'Bolsa';
+    const day = operationDay ? ` · ${toLocalDate(operationDay).toLocaleDateString('es-AR')}` : '';
+    return `Cotización del Dólar ${name}${day}`;
   };
 
   const getAssetType = (t) => {
@@ -299,7 +319,7 @@ export default function TransactionForm({ onTransactionAdded, exchangeRates }) {
             }}
             style={inputStyle}
             required
-            placeholder="Precio del dólar al momento de la operación"
+            placeholder={loadingRate ? 'Buscando la cotización...' : 'Precio del dólar al momento de la operación'}
           />
         </div>
 

@@ -1,7 +1,8 @@
 import os
 import unittest
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
+from unittest import mock
 
 os.environ["APP_TIMEZONE"] = "America/Argentina/Buenos_Aires"
 os.environ.setdefault("SECRET_KEY", "test-only-secret-key")
@@ -11,9 +12,11 @@ from sqlalchemy import create_engine  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
 from app.core.asset_catalog import SUPPORTED_ASSETS  # noqa: E402
+from app.core.dates import today  # noqa: E402
 from app.models.asset import Asset  # noqa: E402
 from app.models.asset_price import AssetPrice  # noqa: E402
-from app.services.transaction_service import resolve_historical_rate  # noqa: E402
+from app.services.price_fetcher import NO_PRICE, PriceFetcher  # noqa: E402
+from app.services.transaction_service import resolve_historical_rate, suggested_exchange_rate  # noqa: E402
 
 
 def utc(*args):
@@ -87,6 +90,25 @@ class HistoricalRateTest(unittest.TestCase):
 
     def test_without_any_history_there_is_no_rate(self):
         self.assertIsNone(self.rate("SPY", utc(2026, 3, 10, 15)))
+
+    def test_form_suggests_the_rate_of_a_past_day(self):
+        self.price("BTC", utc(2025, 1, 1), 94000, 115150000)
+        self.price("BTC", utc(2025, 1, 2), 95000, 142500000)
+        with mock.patch.object(PriceFetcher, "get_asset_prices") as live:
+            self.assertEqual(suggested_exchange_rate(self.db, "XRP", date(2025, 1, 1)), 1225)
+        live.assert_not_called()
+
+    def test_form_suggests_the_live_rate_for_today(self):
+        self.price("SPY", utc(2025, 1, 2), 10, 12000)
+        with mock.patch.object(PriceFetcher, "get_asset_prices", return_value={"usd": 10.0, "ars": 16500.0}) as live:
+            self.assertEqual(suggested_exchange_rate(self.db, "QQQ", today()), 1650)
+            self.assertEqual(suggested_exchange_rate(self.db, "QQQ", today() + timedelta(days=1)), 1650)
+        live.assert_called_with("SPY", "ETF")
+
+    def test_form_uses_the_last_stored_rate_if_the_live_one_fails(self):
+        self.price("SPY", utc(2025, 1, 2), 10, 12000)
+        with mock.patch.object(PriceFetcher, "get_asset_prices", return_value=dict(NO_PRICE)):
+            self.assertEqual(suggested_exchange_rate(self.db, "QQQ", today()), 1200)
 
 
 if __name__ == "__main__":

@@ -853,7 +853,7 @@ export default function Dashboard({ currency }) {
               </button>
             </div>
             <div style={{ padding: '1.5rem' }}>
-              <TransactionForm onTransactionAdded={handleTransactionAdded} exchangeRates={portfolio?.exchange_rates || {}} />
+              <TransactionForm onTransactionAdded={handleTransactionAdded} />
             </div>
           </div>
         </div>
