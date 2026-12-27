@@ -176,7 +176,7 @@ export default function AssetDetailView({ asset, currency, onBack }) {
         ) : (
           <div style={{ width: '100%', height: 450 }}>
             <ResponsiveContainer>
-              <AreaChart data={filteredData} margin={{ top: 20, right: 0, left: 10, bottom: 0 }}>
+              <AreaChart key={`${timeRange}-${dataKey}`} data={filteredData} margin={{ top: 20, right: 0, left: 10, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorAsset" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor={color} stopOpacity={0.4} />

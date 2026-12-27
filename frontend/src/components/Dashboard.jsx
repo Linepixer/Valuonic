@@ -92,7 +92,8 @@ const Sparkline = ({ data, dataKey }) => {
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-      <AreaChart width={90} height={40} data={data} style={isFlat ? undefined : { filter: `drop-shadow(0px 3px 6px ${color}40)` }}>
+      {/* Without the key, a currency change bends the old curve into the new one instead of drawing it. */}
+      <AreaChart key={dataKey} width={90} height={40} data={data} style={isFlat ? undefined : { filter: `drop-shadow(0px 3px 6px ${color}40)` }}>
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="5%" stopColor={color} stopOpacity={0.6} />
@@ -426,8 +427,9 @@ export default function Dashboard({ currency }) {
         </button>
       </div>
 
+      {/* Keyed by currency so ARS/USD replays the entry animations, the same ones as changing tabs. */}
       {activeTab === 'portfolio' && (
-        <div className="dashboard-layout">
+        <div key={currency} className="dashboard-layout">
           <div className="main-column">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '1rem' }}>
               <div>
