@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import api from '../api';
 import { toLocalDate } from '../chartDates';
+import { DOLLAR_PEGGED } from '../investments';
 
 // Bought with the MEP dollar, unlike crypto and banknotes; the rate itself comes from the API.
 const CEDEARS = ['SPY', 'QQQ', 'GLD', 'DIA', 'NVDA', 'KO', 'MELI', 'AAPL', 'AMD', 'MSFT', 'META', 'TSLA', 'GOOGL', 'AMZN'];
@@ -60,6 +61,12 @@ export default function TransactionForm({ onTransactionAdded }) {
 
   const isIntereses = type === 'Intereses';
   const isFeeDeRed = type === 'Fee de Red';
+  // A CEDEAR pays its dividends in cash and the holding stays the same; crypto and dollars pay interest in more units
+  // of themselves, which have to be recorded as a quantity or the balance never grows.
+  const isCashInterest = isIntereses && CEDEARS.includes(ticker);
+  const isUnitInterest = isIntereses && !isCashInterest;
+  // Fees and interest can be worth less than a cent.
+  const keepsFineDecimals = isFeeDeRed || isUnitInterest;
 
   const getExchangeRateLabel = () => {
     if (!ticker) return 'Cotización del Dólar';
@@ -78,9 +85,9 @@ export default function TransactionForm({ onTransactionAdded }) {
 
   const formatFiat = (val) => {
     const rounded = Math.round((val + Number.EPSILON) * 100) / 100;
-    // Preserve sub-cent precision for tiny on-chain network fees so total_value never collapses to 0
-    if (rounded === 0 && val > 0) {
-      return parseFloat(val.toFixed(8)).toString();
+    // Preserve sub-cent precision for tiny amounts so total_value never collapses to 0
+    if (isUnitInterest || (rounded === 0 && val > 0)) {
+      return val.toFixed(8).replace(/\.?0+$/, '');
     }
     return rounded.toString();
   };
@@ -107,7 +114,7 @@ export default function TransactionForm({ onTransactionAdded }) {
     if ((val.match(/\./g) || []).length > 1) return;
     if (val.includes('.')) {
       const parts = val.split('.');
-      const maxDecimals = isFeeDeRed ? 6 : 2;
+      const maxDecimals = keepsFineDecimals ? 6 : 2;
       if (parts[1].length > maxDecimals) val = parts[0] + '.' + parts[1].slice(0, maxDecimals);
     }
     setUnitPrice(val);
@@ -119,14 +126,39 @@ export default function TransactionForm({ onTransactionAdded }) {
     }
   };
 
+  // One unit of a dollar-pegged asset is worth one dollar, so only its quantity is left to fill in.
+  const prefillInterest = (nextTicker, nextCurrency) => {
+    if (CEDEARS.includes(nextTicker)) {
+      setQuantity('');
+      setUnitPrice('');
+      // The total of a half-filled purchase must not end up as the dividend received.
+      if (!isCashInterest) setTotalValue('');
+      return;
+    }
+    const isPegged = DOLLAR_PEGGED.has(nextTicker) && nextCurrency === 'USD';
+    setUnitPrice(isPegged ? '1' : '');
+    setTotalValue(isPegged ? quantity : '');
+  };
+
+  const handleTickerChange = (e) => {
+    const nextTicker = e.target.value;
+    setTicker(nextTicker);
+    if (isIntereses) prefillInterest(nextTicker, operatedCurrency);
+  };
+
+  const handleCurrencyChange = (e) => {
+    const nextCurrency = e.target.value;
+    setOperatedCurrency(nextCurrency);
+    if (isUnitInterest && DOLLAR_PEGGED.has(ticker)) prefillInterest(ticker, nextCurrency);
+  };
+
   const handleTypeChange = (e) => {
     const nextType = e.target.value;
     setType(nextType);
     setError('');
     if (nextType === 'Intereses') {
-      setQuantity('');
-      setUnitPrice('');
       setOperatedCurrency('USD');
+      prefillInterest(ticker, 'USD');
     }
   };
 
@@ -135,12 +167,12 @@ export default function TransactionForm({ onTransactionAdded }) {
     if ((val.match(/\./g) || []).length > 1) return;
     if (val.includes('.')) {
       const parts = val.split('.');
-      const maxDecimals = isFeeDeRed ? 8 : 2;
+      const maxDecimals = keepsFineDecimals ? 8 : 2;
       if (parts[1].length > maxDecimals) val = parts[0] + '.' + parts[1].slice(0, maxDecimals);
     }
     setTotalValue(val);
 
-    if (isIntereses) return;
+    if (isCashInterest) return;
 
     const t = parseFloat(val);
     const q = parseFloat(quantity);
@@ -156,12 +188,12 @@ export default function TransactionForm({ onTransactionAdded }) {
 
     const parsedTotal = parseFloat(totalValue);
     if (isNaN(parsedTotal) || parsedTotal <= 0) {
-      setError(isIntereses ? 'Ingresá un monto recibido mayor a 0.' : 'El valor total debe ser mayor a 0.');
+      setError(isCashInterest ? 'Ingresá un monto recibido mayor a 0.' : 'El valor total debe ser mayor a 0.');
       setLoading(false);
       return;
     }
 
-    if (!isIntereses) {
+    if (!isCashInterest) {
       const parsedQty = parseFloat(quantity);
       const parsedUnit = parseFloat(unitPrice);
       if (isNaN(parsedQty) || parsedQty <= 0 || isNaN(parsedUnit) || parsedUnit < 0) {
@@ -182,8 +214,8 @@ export default function TransactionForm({ onTransactionAdded }) {
         ticker,
         asset_type: getAssetType(ticker),
         type,
-        quantity: isIntereses ? 0 : parseFloat(quantity),
-        price_per_unit: isIntereses ? 0 : parseFloat(unitPrice),
+        quantity: isCashInterest ? 0 : parseFloat(quantity),
+        price_per_unit: isCashInterest ? 0 : parseFloat(unitPrice),
         total_value: parsedTotal,
         operated_currency: operatedCurrency,
         exchange_rate: exchangeRate ? parseFloat(exchangeRate) : null,
@@ -233,7 +265,7 @@ export default function TransactionForm({ onTransactionAdded }) {
 
         <div>
           <label className="summary-label">Activo <span className="text-loss">*</span></label>
-          <select value={ticker} onChange={e => setTicker(e.target.value)} style={selectTickerStyle} required>
+          <select value={ticker} onChange={handleTickerChange} style={selectTickerStyle} required>
             <option value="" disabled hidden>Ticker de la transacción</option>
             {TICKERS.map(t => <option key={t} value={t} style={{ color: 'var(--text-main)' }}>{t}</option>)}
           </select>
@@ -246,7 +278,7 @@ export default function TransactionForm({ onTransactionAdded }) {
           </select>
         </div>
 
-        {!isIntereses && (
+        {!isCashInterest && (
           <>
             <div>
               <label className="summary-label">Cantidad <span className="text-loss">*</span></label>
@@ -256,7 +288,7 @@ export default function TransactionForm({ onTransactionAdded }) {
                 onChange={handleQuantityChange}
                 style={inputStyle}
                 required
-                placeholder={isFeeDeRed ? 'Cantidad descontada' : 'Unidades operadas'}
+                placeholder={isFeeDeRed ? 'Cantidad descontada' : (isIntereses ? 'Unidades recibidas' : 'Unidades operadas')}
               />
             </div>
 
@@ -268,7 +300,7 @@ export default function TransactionForm({ onTransactionAdded }) {
                 onChange={handleUnitPriceChange}
                 style={inputStyle}
                 required
-                placeholder={isFeeDeRed ? 'Cotización por unidad' : 'Monto operado por unidad'}
+                placeholder={keepsFineDecimals ? 'Cotización por unidad' : 'Monto operado por unidad'}
               />
             </div>
           </>
@@ -276,7 +308,7 @@ export default function TransactionForm({ onTransactionAdded }) {
 
         <div>
           <label className="summary-label">
-            {isIntereses ? 'Monto Recibido' : 'Valor Total'} <span className="text-loss">*</span>
+            {isCashInterest ? 'Monto Recibido' : 'Valor Total'} <span className="text-loss">*</span>
           </label>
           <input
             type="text"
@@ -284,17 +316,17 @@ export default function TransactionForm({ onTransactionAdded }) {
             onChange={handleTotalValueChange}
             style={inputStyle}
             required
-            placeholder={isIntereses ? 'Monto cobrado (ej: 35.50)' : (isFeeDeRed ? 'Costo equivalente del fee' : 'Monto total operado')}
+            placeholder={isCashInterest ? 'Monto cobrado (ej: 35.50)' : (isFeeDeRed ? 'Costo equivalente del fee' : (isIntereses ? 'Valor de lo recibido' : 'Monto total operado'))}
           />
         </div>
 
         <div>
           <label className="summary-label">
-            {isIntereses ? 'Moneda Recibida' : 'Moneda Operada'} <span className="text-loss">*</span>
+            {isCashInterest ? 'Moneda Recibida' : (isIntereses ? 'Moneda del Precio' : 'Moneda Operada')} <span className="text-loss">*</span>
           </label>
           <select
             value={operatedCurrency}
-            onChange={e => setOperatedCurrency(e.target.value)}
+            onChange={handleCurrencyChange}
             style={inputStyle}
             required
           >
