@@ -120,6 +120,19 @@ def _transaction_values(t: Transaction, is_stablecoin: bool, fallback_rate: floa
     return val_usd, val_usd * ex_rate
 
 
+def _cash_flow_sign(t: Transaction) -> int:
+    """
+    -1 when the investor puts money in, 1 when they take it out, 0 when no money moves. Interest paid in units and
+    network fees are 0: they already change the holdings, so a flow on top would count them twice.
+    """
+    t_type = t.type.strip().lower()
+    if t_type == "compra":
+        return -1
+    if t_type == "venta" or (t_type == "intereses" and float(t.quantity) == 0):
+        return 1
+    return 0
+
+
 def _split_ratio_after(t: Transaction, splits: Iterable[CorporateEvent]) -> float:
     """
     Combined ratio of the splits after the transaction's day, which its quantity and price must be adjusted by.
@@ -229,7 +242,6 @@ def _compute_period_gains(
     """
     Gain over a period = value today - value at the start - money put in (buys) + money taken out
     (sales and interest paid in cash), so buying never reads as gain and selling never as a loss.
-    Interest paid in units and network fees need no flow: they already change the holdings.
     The percentage is measured against what was at stake: the starting value plus what was bought.
     `transactions` must be in chronological order.
     """
@@ -266,14 +278,11 @@ def _compute_period_gains(
         for t in transactions:
             if local_date(t.timestamp) <= start:
                 continue
-            t_type = t.type.strip().lower()
-            val_usd, val_ars = tx_values[t.id]
-            if t_type == "compra":
-                flows = bought
-            elif t_type == "venta" or (t_type == "intereses" and float(t.quantity) == 0):
-                flows = taken_out
-            else:
+            sign = _cash_flow_sign(t)
+            if sign == 0:
                 continue
+            flows = bought if sign < 0 else taken_out
+            val_usd, val_ars = tx_values[t.id]
             flows[t.asset_id][0] += val_usd
             flows[t.asset_id][1] += val_ars
 
@@ -453,16 +462,12 @@ def get_portfolio_summary(db: Session, user_id: UUID) -> PortfolioSummary:
         val_usd, val_ars = _transaction_values(t, is_stablecoin, current_usd_to_ars)
         tx_values[t.id] = (val_usd, val_ars)
 
-        t_type = t.type.strip().lower()
-        if t_type in ["compra", "fee de red"]:
-            flow_usd = -val_usd
-            flow_ars = -val_ars
-        elif t_type in ["venta", "intereses"]:
-            flow_usd = val_usd
-            flow_ars = val_ars
-        else:
+        sign = _cash_flow_sign(t)
+        if sign == 0:
             continue
-            
+        flow_usd = sign * val_usd
+        flow_ars = sign * val_ars
+
         t_date = local_date(t.timestamp)
         usd_flows.append((t_date, flow_usd))
         ars_flows.append((t_date, flow_ars))
