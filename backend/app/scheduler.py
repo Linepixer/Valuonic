@@ -10,6 +10,7 @@ from app.models.asset import Asset
 from app.models.asset_price import AssetPrice
 from app.services.price_alerts import notify_long_failures
 from app.services.price_fetcher import PriceFetcher
+from app.services.transaction_service import last_stored_rates
 
 logger = logging.getLogger(__name__)
 scheduler = AsyncIOScheduler(timezone=settings.APP_TIMEZONE)
@@ -23,9 +24,6 @@ def fetch_and_save_prices():
     db: Session = SessionLocal()
     try:
         assets = db.query(Asset).all()
-        
-        rates = PriceFetcher.get_dollar_rates()
-        usd_to_ars = rates.get("cripto") or rates.get("blue") or rates.get("bolsa") or 1500.0
 
         # Stablecoins are tracked too: worth 1 in USD, but their ARS price moves with the dollar every day.
         for asset in assets:
@@ -61,6 +59,9 @@ def warm_up_cache():
     logger.info("Warming up price cache...")
     db: Session = SessionLocal()
     try:
+        if PriceFetcher._cached_rates is None:
+            # Right after a restart: a source that is down starts from its last stored rate, not from a fixed number.
+            PriceFetcher._cached_rates = last_stored_rates(db)
         PriceFetcher._cache_timestamp = 0
         PriceFetcher.get_dollar_rates()
         

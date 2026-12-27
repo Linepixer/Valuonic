@@ -9,6 +9,8 @@ from app.core.asset_catalog import MEP_REFERENCE, dollar_line_ticker
 from app.services.price_alerts import QuoteFailureTracker
 
 NO_PRICE = {"usd": 0.0, "ars": 0.0}
+# Only for a database without price history whose sources are down too; otherwise a failure keeps the last good rate.
+DEFAULT_RATES = {"bolsa": 1499.0, "cripto": 1541.0, "blue": 1500.0}
 
 class PriceFetcher:
     _cached_rates = None
@@ -65,11 +67,8 @@ class PriceFetcher:
         if PriceFetcher._cached_rates and (now - PriceFetcher._cache_timestamp < PriceFetcher._CACHE_TTL):
             return PriceFetcher._cached_rates
 
-        rates = {"bolsa": 1499.0, "cripto": 1541.0, "blue": 1500.0}
-        if PriceFetcher._cached_rates:
-            # If IOL fails, the last MEP is closer to the truth than the default.
-            rates["bolsa"] = PriceFetcher._cached_rates["bolsa"]
-        
+        rates = {**DEFAULT_RATES, **(PriceFetcher._cached_rates or {})}
+
         sources = {
             "bolsa": (f"Dólar MEP (IOL, {MEP_REFERENCE})", PriceFetcher._fetch_mep),
             "blue": ("Dólar blue (DolarHoy)", lambda: PriceFetcher._scrape_dolarhoy("https://dolarhoy.com/cotizaciondolarblue")),
@@ -167,14 +166,9 @@ class PriceFetcher:
 
         if t in ["USD", "USDT", "USDC"]:
             usd = 1.0
-            if t == "USD":
-                rates = PriceFetcher.get_dollar_rates()
-                ars = rates.get("blue") or 1500.0
-            else:
-                ars = PriceFetcher._fetch_bitso("usdt_ars") or 1500.0
+            ars = PriceFetcher.get_dollar_rates()["blue" if t == "USD" else "cripto"]
         else:
-            rates = PriceFetcher.get_dollar_rates()
-            usd_to_ars = rates.get("cripto") or 1500.0
+            usd_to_ars = PriceFetcher.get_dollar_rates()["cripto"]
 
             if asset_type.lower() == "criptomoneda":
                 usd = PriceFetcher._fetch_bitso(f"{t.lower()}_usd")

@@ -1,6 +1,6 @@
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
-from typing import Iterable, Optional
+from typing import Dict, Iterable, Optional
 from uuid import UUID
 
 from sqlalchemy import desc
@@ -50,6 +50,13 @@ def resolve_historical_rate(db: Session, ticker: str, timestamp: datetime) -> Op
 
     earliest = prices_of(MEP_REFERENCE).order_by(AssetPrice.timestamp).first()
     return earliest.price_ars / earliest.price_usd if earliest else None
+
+
+def last_stored_rates(db: Session) -> Dict[str, float]:
+    """Latest rates in the price history, under the names PriceFetcher.get_dollar_rates uses."""
+    now = datetime.now(timezone.utc)
+    rates = {name: resolve_historical_rate(db, ticker, now) for name, ticker in (("bolsa", "SPY"), ("cripto", "BTC"), ("blue", "USD"))}
+    return {name: float(rate) for name, rate in rates.items() if rate is not None}
 
 
 def suggested_exchange_rate(db: Session, ticker: str, day: date) -> Optional[Decimal]:

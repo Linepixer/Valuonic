@@ -322,7 +322,7 @@ def _compute_period_gains(
 
 def get_portfolio_summary(db: Session, user_id: UUID) -> PortfolioSummary:
     rates = PriceFetcher.get_dollar_rates()
-    current_usd_to_ars = rates.get("cripto") or rates.get("blue") or rates.get("bolsa") or 1500.0
+    current_usd_to_ars = rates["cripto"]
     
     transactions = db.query(Transaction).filter(Transaction.user_id == user_id).all()
     

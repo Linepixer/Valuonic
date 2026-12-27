@@ -1,27 +1,37 @@
 import os
 import unittest
+from datetime import datetime, timezone
 from unittest import mock
 
 os.environ["APP_TIMEZONE"] = "America/Argentina/Buenos_Aires"
 os.environ.setdefault("SECRET_KEY", "test-only-secret-key")
 os.environ.setdefault("FRONTEND_URL", "http://localhost:3000")
 
+from sqlalchemy import create_engine  # noqa: E402
+from sqlalchemy.orm import Session  # noqa: E402
+
+from app import scheduler  # noqa: E402
+from app.models.asset import Asset  # noqa: E402
+from app.models.asset_price import AssetPrice  # noqa: E402
 from app.services.price_alerts import QuoteFailureTracker  # noqa: E402
-from app.services.price_fetcher import PriceFetcher  # noqa: E402
+from app.services.price_fetcher import DEFAULT_RATES, PriceFetcher  # noqa: E402
 
 
-class MepRateTest(unittest.TestCase):
+class DollarRatesTest(unittest.TestCase):
     """The MEP comes from SPY's two lines on IOL; the blue and the crypto dollar keep their own sources."""
 
     def setUp(self):
         self.iol = {"SPY": 21680.0, "SPYD": 13.07}
         self.dolarhoy = mock.Mock(return_value=1685.0)
+        self.bitso = {"usdt_ars": 1760.0, "xrp_usd": 0.8}
         for name, value in (
             ("_scrape_iol_specific", self.iol.get),
             ("_scrape_dolarhoy", self.dolarhoy),
-            ("_fetch_bitso", lambda book: 1760.0),
+            ("_fetch_bitso", self.bitso.get),
             ("_cached_rates", None),
             ("_cache_timestamp", 0),
+            ("_cached_asset_prices", {}),
+            ("_asset_cache_timestamps", {}),
         ):
             patcher = mock.patch.object(PriceFetcher, name, value)
             patcher.start()
@@ -52,6 +62,52 @@ class MepRateTest(unittest.TestCase):
                 self.assertIn("Dólar MEP (IOL, SPY)", QuoteFailureTracker._failing_since)
         self.refresh()
         self.assertEqual(QuoteFailureTracker._failing_since, {})
+
+    def all_sources_down(self):
+        self.iol.clear()
+        self.bitso.clear()
+        self.dolarhoy.return_value = None
+
+    def test_every_dollar_keeps_its_last_value_when_its_source_fails(self):
+        before = self.refresh()
+        self.all_sources_down()
+        self.assertEqual(self.refresh(), before)
+        self.assertEqual(self.refresh(), before)
+        self.assertEqual(len(QuoteFailureTracker._failing_since), 3)
+
+    def test_dollar_holdings_are_never_priced_with_a_fixed_number(self):
+        self.refresh()
+        self.all_sources_down()
+        self.refresh()
+        self.assertEqual(PriceFetcher.fetch_asset_prices("USD", "Fiat"), {"usd": 1.0, "ars": 1685.0})
+        self.assertEqual(PriceFetcher.fetch_asset_prices("USDT", "Criptomoneda"), {"usd": 1.0, "ars": 1760.0})
+
+    def test_xrp_in_pesos_uses_the_last_crypto_dollar(self):
+        self.refresh()
+        del self.bitso["usdt_ars"]
+        self.refresh()
+        self.assertAlmostEqual(PriceFetcher.fetch_asset_prices("XRP", "Criptomoneda")["ars"], 0.8 * 1760)
+
+    def test_after_a_restart_it_starts_from_the_stored_rates(self):
+        engine = create_engine("sqlite://")
+        self.addCleanup(engine.dispose)
+        for model in (Asset, AssetPrice):
+            model.__table__.create(engine)
+        with Session(engine) as db:
+            for ticker, kind, usd, ars in (("SPY", "ETF", 10, 16000), ("BTC", "Criptomoneda", 50000, 85000000), ("USD", "Fiat", 1, 1650)):
+                asset = Asset(ticker=ticker, name=ticker, type=kind, currency="USD")
+                db.add(asset)
+                db.flush()
+                db.add(AssetPrice(asset_id=asset.id, timestamp=datetime(2026, 12, 1, tzinfo=timezone.utc), price_usd=usd, price_ars=ars))
+            db.commit()
+        self.all_sources_down()
+        with mock.patch.object(scheduler, "SessionLocal", lambda: Session(engine)):
+            scheduler.warm_up_cache()
+        self.assertEqual(PriceFetcher.get_dollar_rates(), {"bolsa": 1600.0, "cripto": 1700.0, "blue": 1650.0})
+
+    def test_defaults_are_only_for_an_empty_database(self):
+        self.all_sources_down()
+        self.assertEqual(self.refresh(), DEFAULT_RATES)
 
 
 if __name__ == "__main__":
