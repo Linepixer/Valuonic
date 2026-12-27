@@ -108,7 +108,7 @@ export default function AdminDashboard({ user }) {
                   <tr key={u.id} style={{ borderBottom: '1px solid var(--border)' }}>
                     <td data-label="Nombre" style={{ padding: '15px 20px' }}>{u.name || '-'}</td>
                     <td data-label="Email" style={{ padding: '15px 20px', color: 'var(--text-muted)' }}>{u.email}</td>
-                    <td data-label="Estado" style={{ padding: '15px 20px', display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    <td data-label="Estado" style={{ padding: '15px 20px' }}>
                       {u.is_admin ? (
                         <span style={{
                           display: 'inline-block',

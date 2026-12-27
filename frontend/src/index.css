@@ -473,9 +473,10 @@ input:focus, select:focus, textarea:focus {
 }
 
 /* On narrow screens the line wraps between links, never inside one ("Política de" / "Privacidad"). The JSX puts no
-   space between the links, so they are inline blocks: that is what gives the line somewhere to break. */
-.app-footer a,
-.auth-footer a,
+   space between the links, so they are inline blocks: that is what gives the line somewhere to break. The version is
+   a link too, but only in deployed builds, and it must keep its own line. */
+.app-footer a:not(.app-version),
+.auth-footer a:not(.app-version),
 .footer-contact {
   display: inline-block;
   white-space: nowrap;
