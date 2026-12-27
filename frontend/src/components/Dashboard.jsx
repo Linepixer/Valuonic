@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { Fragment, useContext, useEffect, useState } from 'react';
 import { ArrowUpRight, ArrowDownRight, RefreshCw, AlertTriangle, Plus, X, Upload, Download, HelpCircle } from 'lucide-react';
 import { AreaChart, Area, YAxis } from 'recharts';
 import api from '../api';
@@ -20,6 +20,7 @@ import { getAssetIcon } from './AssetIcon';
 import ImportTransactions from './ImportTransactions';
 import XirrCard from './XirrCard';
 import Reveal from './Reveal';
+import { EntryContext } from '../context/EntryContext';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { PERIOD_COLUMN_SUFFIX, formatPct, getPeriodGain, getPeriodLabel } from '../periods';
 
@@ -76,7 +77,9 @@ const withLivePrice = (history, asset) => {
 };
 
 const Sparkline = ({ data, dataKey }) => {
-  if (!data || data.length === 0) return <div style={{ width: 140, height: 40 }} />;
+  // Drawn once its row is on screen; null means it is still waiting below.
+  const isWaiting = useContext(EntryContext) === null;
+  if (isWaiting || !data || data.length === 0) return <div style={{ width: 140, height: 40 }} />;
   const first = data[0][dataKey];
   const last = data[data.length - 1][dataKey];
   const color = last >= first ? 'var(--profit)' : 'var(--loss)';
@@ -93,8 +96,7 @@ const Sparkline = ({ data, dataKey }) => {
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-      {/* Without the key, a currency change bends the old curve into the new one instead of drawing it. */}
-      <AreaChart key={dataKey} width={90} height={40} data={data} style={isFlat ? undefined : { filter: `drop-shadow(0px 3px 6px ${color}40)` }}>
+      <AreaChart width={90} height={40} data={data} style={isFlat ? undefined : { filter: `drop-shadow(0px 3px 6px ${color}40)` }}>
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="5%" stopColor={color} stopOpacity={0.6} />
@@ -680,11 +682,11 @@ export default function Dashboard({ currency }) {
       )}
 
       {activeTab === 'cotizaciones' && (
-        <>
+        <Fragment key={currency}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
             <h2 style={{ margin: 0 }}>Mercado</h2>
           </div>
-          <div className="table-container hide-on-mobile">
+          <Reveal className="table-container hide-on-mobile">
             <table>
               <thead>
                 <tr>
@@ -738,14 +740,14 @@ export default function Dashboard({ currency }) {
                 )}
               </tbody>
             </table>
-          </div>
+          </Reveal>
 
           {/* Mobile Cards View for Cotizaciones */}
           <div className="hide-on-desktop">
             {marketAssets.map(asset => {
               const currentPrice = isArs ? asset.current_price_ars : asset.current_price_usd;
               return (
-                <div
+                <Reveal
                   key={asset.ticker}
                   onClick={() => handleAssetClick(asset)}
                   style={{
@@ -780,11 +782,11 @@ export default function Dashboard({ currency }) {
                   <div style={{ paddingTop: '0.5rem', borderTop: '1px solid rgba(255,255,255,0.05)', height: '60px' }}>
                     <Sparkline data={assetsHistory[asset.ticker]} dataKey={isArs ? 'price_ars' : 'price_usd'} />
                   </div>
-                </div>
+                </Reveal>
               )
             })}
           </div>
-        </>
+        </Fragment>
       )}
 
       {activeTab === 'cotizacion_detalle' && selectedAsset && (
