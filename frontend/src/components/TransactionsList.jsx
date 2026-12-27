@@ -3,6 +3,7 @@ import { RefreshCw, AlertTriangle, Trash2, X, ArrowDown, ArrowUp, ArrowUpDown, F
 import api from '../api';
 import { toLocalDate } from '../chartDates';
 import { transactionValues } from '../investments';
+import Reveal from './Reveal';
 
 const formatCurrency = (value, currency) => {
   let validCurrency = currency;
@@ -405,7 +406,8 @@ export default function TransactionsList({ currency, onTransactionDeleted, refre
 
       {/* Empty space where the modal overlay used to be */}
 
-      <div className="table-container hide-on-mobile">
+      {/* Only the list is keyed by currency: it enters again on ARS/USD and the filters above keep their values. */}
+      <Reveal key={`table-${currency}`} className="table-container hide-on-mobile">
         <table>
           <thead>
             <tr>
@@ -467,10 +469,10 @@ export default function TransactionsList({ currency, onTransactionDeleted, refre
             )}
           </tbody>
         </table>
-      </div>
+      </Reveal>
 
       {/* Mobile Cards View for Transacciones */}
-      <div className="hide-on-desktop">
+      <div key={`cards-${currency}`} className="hide-on-desktop">
         {filteredTransactions.length === 0 ? (
           <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', background: 'var(--bg-card)', borderRadius: 'var(--radius-lg)' }}>
             No se encontraron transacciones.
@@ -483,7 +485,7 @@ export default function TransactionsList({ currency, onTransactionDeleted, refre
             const isProfit = ['compra', 'intereses'].includes(tx.type.toLowerCase());
 
             return (
-              <div
+              <Reveal
                 key={tx.id}
                 style={{
                   background: 'var(--bg-card)',
@@ -529,7 +531,7 @@ export default function TransactionsList({ currency, onTransactionDeleted, refre
                   <span className="text-muted" style={{ fontSize: '0.85rem' }}>{formatDate(tx.timestamp)}</span>
                   <span className="text-muted" style={{ fontSize: '0.85rem' }}>{tx.platform || '-'}</span>
                 </div>
-              </div>
+              </Reveal>
             );
           })
         )}
