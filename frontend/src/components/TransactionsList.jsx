@@ -65,6 +65,13 @@ export default function TransactionsList({ currency, onTransactionDeleted, refre
   const [sortField, setSortField] = useState('timestamp');
   const [sortDirection, setSortDirection] = useState('desc');
 
+  // After a filter change the rows just fade in, with the table header still. A new currency brings back the usual entry.
+  const filterKey = [filterTicker, filterType, filterPlatform, dateRange.start, dateRange.end].join('|');
+  const [shown, setShown] = useState({ filterKey, currency, isFiltering: false });
+  if (shown.filterKey !== filterKey || shown.currency !== currency) {
+    setShown({ filterKey, currency, isFiltering: shown.filterKey !== filterKey });
+  }
+
   const fetchTransactions = async () => {
     setLoading(true);
     setError('');
@@ -406,7 +413,6 @@ export default function TransactionsList({ currency, onTransactionDeleted, refre
 
       {/* Empty space where the modal overlay used to be */}
 
-      {/* Only the list is keyed by currency: it enters again on ARS/USD and the filters above keep their values. */}
       <Reveal key={`table-${currency}`} className="table-container hide-on-mobile">
         <table>
           <thead>
@@ -421,7 +427,7 @@ export default function TransactionsList({ currency, onTransactionDeleted, refre
               <th style={{ width: '40px' }}></th>
             </tr>
           </thead>
-          <tbody>
+          <tbody key={filterKey} className={shown.isFiltering ? 'filtered-rows' : undefined}>
             {filteredTransactions.length === 0 ? (
               <tr>
                 <td colSpan="8" style={{ textAlign: 'center', padding: '3rem' }}>
@@ -472,7 +478,7 @@ export default function TransactionsList({ currency, onTransactionDeleted, refre
       </Reveal>
 
       {/* Mobile Cards View for Transacciones */}
-      <div key={`cards-${currency}`} className="hide-on-desktop">
+      <div key={`cards-${currency}-${filterKey}`} className={`hide-on-desktop ${shown.isFiltering ? 'filtered-rows' : ''}`}>
         {filteredTransactions.length === 0 ? (
           <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', background: 'var(--bg-card)', borderRadius: 'var(--radius-lg)' }}>
             No se encontraron transacciones.

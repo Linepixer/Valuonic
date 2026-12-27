@@ -782,3 +782,14 @@ a.app-version:hover {
 .awaiting-entry .bar-fill {
   width: 0 !important;
 }
+
+.filtered-rows {
+  animation: entry-fade 1s ease-out;
+}
+
+/* On phones each row is a Reveal: here they fade together instead of rising one by one. */
+.filtered-rows .awaiting-entry,
+.filtered-rows .animate-fade-in-up {
+  animation: none;
+  opacity: 1;
+}
