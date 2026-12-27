@@ -21,7 +21,7 @@ def get_current_user(
 ):
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Could not validate credentials",
+        detail="Tu sesión venció. Volvé a ingresar.",
         headers={"WWW-Authenticate": "Bearer"},
     )
 
@@ -56,6 +56,6 @@ def get_current_superadmin(current_user: User = Depends(get_current_user)):
     if not current_user.is_admin:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="You do not have enough privileges"
+            detail="No tenés permisos para hacer esto"
         )
     return current_user

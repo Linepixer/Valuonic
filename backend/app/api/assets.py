@@ -62,7 +62,7 @@ def _splits(asset: Asset, events: List[CorporateEvent]) -> List[AssetSplit]:
 def get_asset_history(ticker: str, db: Session = Depends(get_db)):
     asset = db.query(Asset).filter(Asset.ticker == ticker.upper()).first()
     if not asset:
-        raise HTTPException(status_code=404, detail="Asset not found")
+        raise HTTPException(status_code=404, detail="Activo no encontrado")
         
     prices = db.query(AssetPrice).filter(AssetPrice.asset_id == asset.id).order_by(AssetPrice.timestamp).all()
     

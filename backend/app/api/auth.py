@@ -33,14 +33,14 @@ def login(
     if not user or not user_service.verify_password(form_data.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect email or password",
+            detail="Email o contraseña incorrectos",
             headers={"WWW-Authenticate": "Bearer"},
         )
         
     if not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Account is disabled. Please contact support."
+            detail="Tu cuenta está desactivada. Escribinos para reactivarla."
         )
         
     # Soft block unverified users so they can still request a new verification email
@@ -267,7 +267,7 @@ def google_auth(
         if not user.is_active:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Account is disabled. Please contact support."
+                detail="Tu cuenta está desactivada. Escribinos para reactivarla."
             )
 
         if user.google_id and user.google_id != google_id:

@@ -556,7 +556,7 @@ def get_portfolio_history(db: Session, user_id: UUID) -> PortfolioHistoryRespons
 def get_portfolio_asset_history(db: Session, user_id: UUID, ticker: str) -> PortfolioHistoryResponse:
     asset = db.query(Asset).filter(func.upper(Asset.ticker) == ticker.upper()).first()
     if not asset:
-        raise HTTPException(status_code=404, detail="Asset not found")
+        raise HTTPException(status_code=404, detail="Activo no encontrado")
         
     transactions = db.query(Transaction).filter(
         Transaction.user_id == user_id, 

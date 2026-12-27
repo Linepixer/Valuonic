@@ -25,7 +25,7 @@ def create_user(request: Request, user: UserCreate, db: Session = Depends(get_db
     if db_user:
         raise HTTPException(
             status_code=400, 
-            detail="Email already registered"
+            detail="Ya existe una cuenta con ese email"
         )
     
     # Llamamos al servicio para que lo encripte y lo guarde
