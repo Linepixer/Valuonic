@@ -1,5 +1,6 @@
-import { memo } from 'react';
+import { memo, useContext } from 'react';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { EntryContext } from '../context/EntryContext';
 import { portfolioShares } from '../investments';
 
 // Dark-mode optimized color palette
@@ -28,6 +29,8 @@ const TICKER_COLORS = {
 const DEFAULT_COLORS = ['#b07aa1', '#4e79a7', '#f28e2c', '#e15759', '#76b7b2', '#59a14f', '#edc948', '#ff9da7'];
 
 function PieChartComponent({ data, isArs }) {
+  const entryDelay = useContext(EntryContext);
+
   const chartData = Object.entries(portfolioShares(data, isArs))
     .filter(([, share]) => share > 0)
     .map(([ticker, share]) => ({ name: ticker, value: share }))
@@ -35,6 +38,9 @@ function PieChartComponent({ data, isArs }) {
 
   const isEmpty = chartData.length === 0;
   const dataToRender = isEmpty ? [{ name: 'Sin datos', value: 100 }] : chartData;
+
+  // It opens as its card comes in, not while the card is still below the fold.
+  if (entryDelay === null) return <div style={{ height: 300 }} />;
 
   return (
     <ResponsiveContainer width="100%" height={300}>
@@ -53,6 +59,7 @@ function PieChartComponent({ data, isArs }) {
           outerRadius={110}
           paddingAngle={2}
           dataKey="value"
+          animationBegin={entryDelay * 1000}
           stroke="none"
           filter="url(#pieGlow)"
         >

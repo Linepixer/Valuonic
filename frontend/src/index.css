@@ -742,18 +742,35 @@ a.app-version:hover {
 }
 
 /* Animations */
-@keyframes fadeInUp {
+@keyframes entry-rise {
   from {
-    opacity: 0;
     transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
   }
 }
 
+@keyframes entry-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The fade ends well before the rise. Stretched over the whole second, its last few percent come out as separate
+   brightness steps, and on a dark card that reads as a flicker. */
 .animate-fade-in-up {
-  animation: fadeInUp 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation:
+    entry-rise 1.2s cubic-bezier(0.16, 1, 0.3, 1) var(--entry-delay, 0s) both,
+    entry-fade 0.45s ease-out var(--entry-delay, 0s) both;
+}
+
+.awaiting-entry {
   opacity: 0;
+}
+
+.bar-fill {
+  transition: width 2s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--entry-delay, 0s) + 0.25s);
+}
+
+/* Overrides the inline width until the card enters, so its bars grow in front of the reader. */
+.awaiting-entry .bar-fill {
+  width: 0 !important;
 }

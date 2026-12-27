@@ -1,13 +1,6 @@
 import { HelpCircle } from 'lucide-react';
-import { useState, useEffect } from 'react';
 
 export default function XirrCard({ portfolio, isArs }) {
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setMounted(true), 150);
-    return () => clearTimeout(timer);
-  }, []);
   let globalXirr = isArs ? (portfolio.xirr_ars || 0) : (portfolio.xirr_usd || 0);
   if (Math.abs(globalXirr) < 0.005) globalXirr = 0;
 
@@ -75,24 +68,22 @@ export default function XirrCard({ portfolio, isArs }) {
                     {/* Negative side */}
                     <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-end', borderRight: '1px solid var(--border)' }}>
                       {!isPositive && (
-                        <div style={{ 
-                          width: mounted ? barWidth : '0%', 
+                        <div className="bar-fill" style={{
+                          width: barWidth, 
                           height: '100%', 
                           background: 'var(--loss)', 
-                          borderRadius: '4px 0 0 4px',
-                          transition: 'width 2s cubic-bezier(0.16, 1, 0.3, 1) 0.4s'
+                          borderRadius: '4px 0 0 4px'
                         }} />
                       )}
                     </div>
                     {/* Positive side */}
                     <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-start' }}>
                       {isPositive && (
-                        <div style={{ 
-                          width: mounted ? barWidth : '0%', 
+                        <div className="bar-fill" style={{
+                          width: barWidth, 
                           height: '100%', 
                           background: 'var(--profit)', 
-                          borderRadius: '0 4px 4px 0',
-                          transition: 'width 2s cubic-bezier(0.16, 1, 0.3, 1) 0.4s'
+                          borderRadius: '0 4px 4px 0'
                         }} />
                       )}
                     </div>

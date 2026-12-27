@@ -19,6 +19,7 @@ import CategoryProgressBars from './CategoryProgressBars';
 import { getAssetIcon } from './AssetIcon';
 import ImportTransactions from './ImportTransactions';
 import XirrCard from './XirrCard';
+import Reveal from './Reveal';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { PERIOD_COLUMN_SUFFIX, formatPct, getPeriodGain, getPeriodLabel } from '../periods';
 
@@ -455,7 +456,7 @@ export default function Dashboard({ currency }) {
 
             </div>
 
-            <div style={{ marginBottom: '1rem' }}>
+            <Reveal style={{ marginBottom: '1rem' }}>
               <PortfolioChart
                 data={history}
                 isArs={isArs}
@@ -464,9 +465,9 @@ export default function Dashboard({ currency }) {
                 startDate={periodStart}
                 isGain={totalGain >= 0}
               />
-            </div>
+            </Reveal>
 
-            <div className="summary-cards">
+            <Reveal className="summary-cards" delay={0.15}>
               <div className="card">
                 <div className="summary-label">Dólar Bolsa</div>
                 <div className="summary-value" style={{ fontSize: '1.5rem' }}>
@@ -485,10 +486,10 @@ export default function Dashboard({ currency }) {
                   {portfolio.exchange_rates.blue ? '$' + Math.round(portfolio.exchange_rates.blue).toLocaleString('es-AR') : '-'}
                 </div>
               </div>
-            </div>
+            </Reveal>
 
             <>
-              <div className="card" style={{ marginBottom: '1rem' }}>
+              <Reveal className="card" style={{ marginBottom: '1rem' }} delay={0.3}>
                 <h3 style={{ marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   Distribución de Activos
                   <div className="tooltip-container">
@@ -506,28 +507,30 @@ export default function Dashboard({ currency }) {
                     <CategoryProgressBars data={categoryData} currency={currency} />
                   </div>
                 </div>
-              </div>
+              </Reveal>
 
-              <XirrCard portfolio={portfolio} isArs={isArs} />
+              <Reveal delay={0.45}>
+                <XirrCard portfolio={portfolio} isArs={isArs} />
+              </Reveal>
 
               {isMobile && (
                 <div style={{ marginBottom: '1rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                  <div className="animate-fade-in-up" style={{ animationDelay: '0.1s' }}>
+                  <Reveal delay={0.1}>
                     <MonthlyInvestmentWidget currency={currency} />
-                  </div>
-                  <div className="animate-fade-in-up" style={{ animationDelay: '0.2s' }}>
+                  </Reveal>
+                  <Reveal delay={0.2}>
                     <PassiveIncomeWidget currency={currency} />
-                  </div>
-                  <div className="animate-fade-in-up" style={{ animationDelay: '0.3s' }}>
+                  </Reveal>
+                  <Reveal delay={0.3}>
                     <CompoundInterestWidget portfolio={portfolio} currency={currency} />
-                  </div>
-                  <div className="animate-fade-in-up" style={{ animationDelay: '0.4s' }}>
+                  </Reveal>
+                  <Reveal delay={0.4}>
                     {periodMovers}
-                  </div>
+                  </Reveal>
                 </div>
               )}
 
-              <div className="table-container hide-on-mobile">
+              <Reveal className="table-container hide-on-mobile" delay={0.6}>
                 <table>
                   <thead>
                     <tr>
@@ -593,7 +596,7 @@ export default function Dashboard({ currency }) {
                       }))}
                   </tbody>
                 </table>
-              </div>
+              </Reveal>
 
               {/* Mobile Cards View */}
               <div className="hide-on-desktop">
@@ -611,7 +614,7 @@ export default function Dashboard({ currency }) {
                     const { gain: profit, pct: profitPct } = getPeriodGain(asset.periods, period, isArs);
 
                     return (
-                      <div
+                      <Reveal
                         key={asset.ticker}
                         onClick={() => navigateTo('portfolio_asset_detalle', asset)}
                         style={{
@@ -651,7 +654,7 @@ export default function Dashboard({ currency }) {
                             </span>
                           </div>
                         </div>
-                      </div>
+                      </Reveal>
                     )
                   }))}
               </div>
@@ -659,18 +662,18 @@ export default function Dashboard({ currency }) {
           </div>
           {!isMobile && (
             <div className="sidebar-column" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-              <div className="animate-fade-in-up" style={{ animationDelay: '0.2s' }}>
+              <Reveal delay={0.2}>
                 <MonthlyInvestmentWidget currency={currency} />
-              </div>
-              <div className="animate-fade-in-up" style={{ animationDelay: '0.4s' }}>
+              </Reveal>
+              <Reveal delay={0.4}>
                 <PassiveIncomeWidget currency={currency} />
-              </div>
-              <div className="animate-fade-in-up" style={{ animationDelay: '0.6s' }}>
+              </Reveal>
+              <Reveal delay={0.6}>
                 <CompoundInterestWidget portfolio={portfolio} currency={currency} />
-              </div>
-              <div className="animate-fade-in-up" style={{ animationDelay: '0.8s' }}>
+              </Reveal>
+              <Reveal delay={0.8}>
                 {periodMovers}
-              </div>
+              </Reveal>
             </div>
           )}
         </div>

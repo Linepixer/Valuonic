@@ -1,13 +1,4 @@
-import React, { useState, useEffect } from 'react';
-
 export default function CategoryProgressBars({ data, currency }) {
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setMounted(true), 150);
-    return () => clearTimeout(timer);
-  }, []);
-
   const formatCurrency = (value) => {
     return new Intl.NumberFormat('es-AR', {
       style: 'currency',
@@ -41,14 +32,14 @@ export default function CategoryProgressBars({ data, currency }) {
             </div>
             <div style={{ width: '100%', height: '6px', background: 'rgba(255,255,255,0.05)', borderRadius: '3px', overflow: 'hidden' }}>
               <div
+                className="bar-fill"
                 style={{
                   height: '100%',
-                  width: mounted ? `${cat.percentage}%` : '0%',
+                  width: `${cat.percentage}%`,
                   background: color,
                   opacity: opacity,
                   borderRadius: '3px',
-                  boxShadow: `0 0 10px ${color}`,
-                  transition: 'width 2s cubic-bezier(0.16, 1, 0.3, 1) 0.4s'
+                  boxShadow: `0 0 10px ${color}`
                 }}
               />
             </div>

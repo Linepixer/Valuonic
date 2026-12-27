@@ -172,7 +172,7 @@ function PortfolioChart({ data, isArs, range, onRangeChange, startDate, isGain }
             fill="url(#colorValue)" 
             strokeWidth={3}
             animationBegin={0}
-            animationDuration={780}
+            animationDuration={1200}
             activeDot={{ r: 6, fill: color, stroke: 'var(--bg-main)', strokeWidth: 2 }}
           />
         </AreaChart>
