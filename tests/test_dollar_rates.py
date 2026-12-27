@@ -132,6 +132,20 @@ class DollarRatesTest(unittest.TestCase):
         self.all_sources_down()
         self.assertEqual(self.refresh(), DEFAULT_RATES)
 
+    def test_a_missing_dollar_line_is_filled_with_the_last_mep_and_reported(self):
+        self.iol["QQQ"] = 59750.0
+        self.refresh()
+        del self.iol["SPYD"]
+        self.refresh()
+        self.assertAlmostEqual(PriceFetcher.fetch_asset_prices("SPY", "ETF")["usd"], 13.07)
+        self.assertAlmostEqual(PriceFetcher.fetch_asset_prices("QQQ", "ETF")["usd"], 59750 * 13.07 / 21680)
+        for line in ("SPYD (IOL)", "QQQD (IOL)"):
+            self.assertIn(line, QuoteFailureTracker._failing_since)
+
+        self.iol["SPYD"] = 13.10
+        self.assertEqual(PriceFetcher.fetch_asset_prices("SPY", "ETF")["usd"], 13.10)
+        self.assertNotIn("SPYD (IOL)", QuoteFailureTracker._failing_since)
+
 
 if __name__ == "__main__":
     unittest.main()

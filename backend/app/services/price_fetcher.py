@@ -49,8 +49,7 @@ class PriceFetcher:
     def _fetch_mep() -> Optional[float]:
         """
         MEP dollar implied by a CEDEAR's peso and dollar lines on IOL, the same one operations are converted with.
-        Both are scraped here because get_asset_prices needs these rates, and fills a missing dollar line with the
-        crypto dollar.
+        Both are scraped here because get_asset_prices needs these rates, and fills a missing dollar line with this one.
         """
         ars = PriceFetcher._scrape_iol_specific(MEP_REFERENCE)
         usd = PriceFetcher._scrape_iol_specific(dollar_line_ticker(MEP_REFERENCE))
@@ -168,7 +167,7 @@ class PriceFetcher:
             usd = 1.0
             ars = PriceFetcher.get_dollar_rates()["blue" if t == "USD" else "cripto"]
         else:
-            usd_to_ars = PriceFetcher.get_dollar_rates()["cripto"]
+            rates = PriceFetcher.get_dollar_rates()
 
             if asset_type.lower() == "criptomoneda":
                 usd = PriceFetcher._fetch_bitso(f"{t.lower()}_usd")
@@ -179,7 +178,7 @@ class PriceFetcher:
                 # Fetch exact ARS price for supported Bitso markets
                 ars = PriceFetcher._fetch_bitso(f"{t.lower()}_ars") if t in ["BTC", "ETH", "DAI", "USDT"] else None
                 if not PriceFetcher._is_valid_price(ars):
-                    ars = usd * usd_to_ars
+                    ars = usd * rates["cripto"]
             else:
                 # Assume asset is a CEDEAR or ETF traded on IOL
                 ars = PriceFetcher._scrape_iol_specific(t)
@@ -187,9 +186,14 @@ class PriceFetcher:
                     print(f"Warning: no valid ARS quote for {t} from IOL")
                     return None
 
-                usd = PriceFetcher._scrape_iol_specific(dollar_line_ticker(t))
-                if not PriceFetcher._is_valid_price(usd):
-                    usd = ars / usd_to_ars
+                dollar_line = dollar_line_ticker(t)
+                usd = PriceFetcher._scrape_iol_specific(dollar_line)
+                if PriceFetcher._is_valid_price(usd):
+                    QuoteFailureTracker.record_success(f"{dollar_line} (IOL)")
+                else:
+                    # Close enough for a moment, but tracked on its own: the peso line works, so nothing else would tell.
+                    QuoteFailureTracker.record_failure(f"{dollar_line} (IOL)")
+                    usd = ars / rates["bolsa"]
 
         if not (PriceFetcher._is_valid_price(usd) and PriceFetcher._is_valid_price(ars)):
             print(f"Warning: discarded invalid quote for {t}: usd={usd} ars={ars}")
