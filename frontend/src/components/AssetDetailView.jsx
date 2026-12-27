@@ -1,12 +1,38 @@
 import { useState, useEffect, useMemo } from 'react';
 import { ArrowLeft, RefreshCw, AlertTriangle } from 'lucide-react';
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, ReferenceLine, Tooltip, ResponsiveContainer, useChartWidth } from 'recharts';
 import { axisDateFormatter, formatTooltipDate, toIsoDate } from '../chartDates';
 import api from '../api';
+import { adjustForSplits, visibleSplits } from '../splits';
 import { getAssetIcon } from './AssetIcon';
+
+const SPLIT_LABEL_WIDTH = 180;
+
+// Recharts passes `viewBox`. The text goes to the right of the line, where the price has just dropped and there is
+// room, unless it would run out of the chart.
+function SplitLabel({ viewBox, split, ticker }) {
+  const chartWidth = useChartWidth() ?? 0;
+  const fitsRight = viewBox.x + SPLIT_LABEL_WIDTH <= chartWidth;
+  const text = {
+    x: viewBox.x + (fitsRight ? 10 : -10),
+    textAnchor: fitsRight ? 'start' : 'end',
+    // The outline keeps it readable when the curve passes behind.
+    stroke: 'var(--bg-card)', strokeWidth: 4, paintOrder: 'stroke',
+  };
+  const format = (value) => value.toLocaleString('es-AR', { maximumFractionDigits: 4 });
+  // Written the way BYMA publishes them: 60:1 is 60 CEDEARs per share.
+  const title = split.type === 'stock_split' ? `Split ${format(split.ratio)}:1` : `Cambio de ratio a ${format(split.new_ratio)}:1`;
+  return (
+    <g>
+      <text {...text} y={viewBox.y + 14} fill="var(--text-main)" fontSize={13} fontWeight={600}>{title}</text>
+      <text {...text} y={viewBox.y + 32} fill="var(--text-muted)" fontSize={12}>1 {ticker} pasó a ser {format(split.ratio)}</text>
+    </g>
+  );
+}
 
 export default function AssetDetailView({ asset, currency, onBack }) {
   const [data, setData] = useState([]);
+  const [splits, setSplits] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [timeRange, setTimeRange] = useState('1M');
@@ -41,6 +67,7 @@ export default function AssetDetailView({ asset, currency, onBack }) {
       try {
         const res = await api.get(`/assets/${asset.ticker}/history`);
         setData(res.data.history || []);
+        setSplits(res.data.splits || []);
       } catch (err) {
         console.error("Error fetching asset history:", err);
         setError('No se pudo cargar el historial de precios.');
@@ -68,8 +95,10 @@ export default function AssetDetailView({ asset, currency, onBack }) {
 
   let color = 'var(--accent)';
   if (filteredData.length > 1) {
-    const firstValue = filteredData[0][dataKey];
-    const lastValue = filteredData[filteredData.length - 1][dataKey];
+    // Measured in today's units: a split lowers the curve, but it is not a loss.
+    const comparable = adjustForSplits(filteredData, splits);
+    const firstValue = comparable[0][dataKey];
+    const lastValue = comparable[comparable.length - 1][dataKey];
     color = lastValue >= firstValue ? 'var(--profit)' : 'var(--loss)';
   }
 
@@ -201,6 +230,16 @@ export default function AssetDetailView({ asset, currency, onBack }) {
                     animationDuration={1500}
                     activeDot={{ r: 6, fill: color, stroke: 'var(--bg-main)', strokeWidth: 2 }}
                   />
+                  {visibleSplits(filteredData, splits).map(split => (
+                    <ReferenceLine
+                      key={split.date}
+                      x={split.date}
+                      stroke="var(--text-muted)"
+                      strokeDasharray="6 4"
+                      strokeWidth={1.5}
+                      label={<SplitLabel split={split} ticker={asset.ticker} />}
+                    />
+                  ))}
               </AreaChart>
             </ResponsiveContainer>
           </div>

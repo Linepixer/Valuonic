@@ -1,6 +1,7 @@
 import os
 import unittest
 from datetime import datetime, timezone
+from types import SimpleNamespace
 
 os.environ["APP_TIMEZONE"] = "America/Argentina/Buenos_Aires"
 os.environ.setdefault("SECRET_KEY", "test-only-secret-key")
@@ -9,6 +10,7 @@ os.environ.setdefault("FRONTEND_URL", "http://localhost:3000")
 from sqlalchemy import create_engine  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
+from app.api.assets import _splits  # noqa: E402
 from app.api.corporate_events import create_corporate_event, delete_corporate_event  # noqa: E402
 from app.core.asset_catalog import CEDEAR_RATIOS, SUPPORTED_ASSETS  # noqa: E402
 from app.models.asset import Asset  # noqa: E402
@@ -46,6 +48,14 @@ class CedearRatioTest(unittest.TestCase):
         self.assertEqual(asset.current_ratio, 40)
         delete_corporate_event(event.id, self.db, None)
         self.assertEqual(asset.current_ratio, 20)
+
+    def test_the_chart_gets_the_ratio_each_change_left(self):
+        def event(year, type_, ratio):
+            return SimpleNamespace(timestamp=datetime(year, 6, 1, tzinfo=timezone.utc), type=type_, ratio=ratio)
+
+        # 10:1 -> 20:1, then a split of the share, then 20:1 -> 60:1.
+        splits = _splits(SimpleNamespace(current_ratio=60), [event(2024, "split", 2), event(2025, "stock_split", 10), event(2026, "split", 3)])
+        self.assertEqual([(s.date[:4], s.ratio, s.new_ratio) for s in splits], [("2024", 2, 20), ("2025", 10, None), ("2026", 3, 60)])
 
 
 if __name__ == "__main__":

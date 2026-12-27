@@ -27,7 +27,16 @@ class AssetHistoryPoint(BaseModel):
     price_usd: float
     price_ars: float
 
+class AssetSplit(BaseModel):
+    date: str
+    type: str
+    ratio: float
+    # CEDEARs per share after the change; None for a split of the share, which leaves it as it was.
+    new_ratio: float | None = None
+
 class AssetHistoryResponse(BaseModel):
     ticker: str
     name: str
+    # Prices as they traded each day; `splits` tells where they stop being comparable.
     history: List[AssetHistoryPoint]
+    splits: List[AssetSplit] = []

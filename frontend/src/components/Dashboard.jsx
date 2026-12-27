@@ -12,6 +12,7 @@ import PieChartComponent from './PieChartComponent';
 import PortfolioChart from './PortfolioChart';
 import { toIsoDate } from '../chartDates';
 import { portfolioShares } from '../investments';
+import { adjustForSplits } from '../splits';
 import AssetDetailView from './AssetDetailView';
 import PortfolioAssetDetailView from './PortfolioAssetDetailView';
 import CategoryProgressBars from './CategoryProgressBars';
@@ -235,7 +236,8 @@ export default function Dashboard({ currency }) {
         const historyMap = {};
         histories.forEach((res, idx) => {
           if (res && res.data && res.data.history) {
-            historyMap[assets[idx].ticker] = withLivePrice(sinceOneMonthAgo(res.data.history), assets[idx]);
+            const comparable = adjustForSplits(res.data.history, res.data.splits);
+            historyMap[assets[idx].ticker] = withLivePrice(sinceOneMonthAgo(comparable), assets[idx]);
           }
         });
         setAssetsHistory(historyMap);
