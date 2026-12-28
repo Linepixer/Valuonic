@@ -7,6 +7,7 @@ import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useToast } from '../context/useToast';
 import AppVersion from './AppVersion';
 import './Auth.css';
+import Logo from './Logo';
 
 export default function Auth({ onLogin }) {
   const navigate = useNavigate();
@@ -184,7 +185,7 @@ export default function Auth({ onLogin }) {
       {/* Top Header Grid Line */}
       <header className="auth-header">
         <div className="auth-logo" onClick={() => navigate('/')}>
-          <img src="/logo.svg?v=4" alt="Valuonic Logo" style={{ height: '32px' }} />
+          <Logo style={{ height: '32px' }} />
         </div>
       </header>
 

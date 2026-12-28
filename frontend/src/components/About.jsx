@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import AppVersion from './AppVersion';
 import './LandingPage.css';
+import Logo from './Logo';
 
 export default function About() {
   const navigate = useNavigate();
@@ -17,7 +18,7 @@ export default function About() {
             onClick={() => navigate('/')}
             title="Volver a la página principal"
           >
-            <img src="/logo.svg?v=4" alt="Valuonic Logo" className="landing-logo-img" />
+            <Logo className="landing-logo-img" />
           </div>
 
           <div className="landing-nav-right">

@@ -11,6 +11,7 @@ import {
 import AppVersion from './AppVersion';
 import AssetStrip from './AssetStrip';
 import './LandingPage.css';
+import Logo from './Logo';
 
 export default function LandingPage() {
   const navigate = useNavigate();
@@ -25,7 +26,7 @@ export default function LandingPage() {
             className="landing-brand"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
           >
-            <img src="/logo.svg?v=4" alt="Valuonic Logo" className="landing-logo-img" />
+            <Logo className="landing-logo-img" />
           </div>
 
           {/* Extremo Derecho: Navegación + Divisor + Ir a la App */}

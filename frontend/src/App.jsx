@@ -18,6 +18,7 @@ import api from './api'
 import { getPageTitle } from './pageTitles'
 import AppVersion from './components/AppVersion'
 import './index.css'
+import Logo from './components/Logo'
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false)
@@ -118,7 +119,7 @@ function App() {
             onClick={() => navigate('/')}
             style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', cursor: 'pointer' }}
           >
-            <img src="/logo.svg?v=4" alt="Valuonic Logo" className="header-logo" />
+            <Logo className="header-logo" />
           </div>
           <div className="flex-row">
             {isAuthenticated && !currentPath.startsWith('/admin') && (

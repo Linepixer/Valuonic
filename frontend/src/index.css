@@ -814,3 +814,76 @@ a.app-version:hover {
   animation: none;
   opacity: 1;
 }
+
+/* Logo entry: the bars grow, the name is written, and the tallest bar sparkles. */
+.logo {
+  overflow: visible;
+}
+
+.logo-bar {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+.logo-spark {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+}
+
+.logo .logo-bar {
+  animation: logo-bar-grow 0.7s cubic-bezier(0.34, 1.4, 0.64, 1) calc(var(--bar) * 90ms) backwards;
+}
+
+.logo .logo-dot {
+  animation: logo-dot-drop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) 0.85s backwards;
+}
+
+.logo .logo-name {
+  animation: logo-name-write 0.8s cubic-bezier(0.6, 0, 0.2, 1) 0.55s backwards;
+}
+
+.logo .logo-spark {
+  animation: logo-sparkle 0.75s ease-out 1.3s;
+}
+
+@keyframes logo-bar-grow {
+  0% {
+    opacity: 0;
+    transform: scaleY(0);
+  }
+  30% {
+    opacity: 1;
+  }
+}
+
+@keyframes logo-dot-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-26px);
+  }
+}
+
+@keyframes logo-name-write {
+  from {
+    clip-path: inset(-20% 100% -20% 0);
+  }
+  to {
+    clip-path: inset(-20% -5% -20% 0);
+  }
+}
+
+@keyframes logo-sparkle {
+  0% {
+    opacity: 0;
+    transform: scale(0) rotate(-45deg);
+  }
+  45% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0) rotate(45deg);
+  }
+}
