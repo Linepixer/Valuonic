@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { TrendingUp, Calendar, ArrowRight, HelpCircle } from 'lucide-react';
 import api from '../api';
 import { investmentPace, monthlyNetInvestment } from '../investments';
+import Modal from './Modal';
 
 export default function MonthlyInvestmentWidget({ currency }) {
   const [loading, setLoading] = useState(true);
@@ -125,38 +126,36 @@ export default function MonthlyInvestmentWidget({ currency }) {
         )}
       </div>
 
-      {isModalOpen && !isEmpty && createPortal(
-        <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) setIsModalOpen(false); }}>
-          <div className="modal-content" style={{ maxWidth: '600px', padding: '1.5rem', borderRadius: '12px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-              <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '1.4rem' }}>
-                <TrendingUp size={24} color="var(--accent)" /> Histórico de Aportes
-              </h2>
-              <button onClick={() => setIsModalOpen(false)} style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '1.5rem' }}>&times;</button>
-            </div>
+      {createPortal(
+        <Modal open={isModalOpen && !isEmpty} onClose={() => setIsModalOpen(false)} style={{ maxWidth: '600px', padding: '1.5rem', borderRadius: '12px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+            <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '1.4rem' }}>
+              <TrendingUp size={24} color="var(--accent)" /> Histórico de Aportes
+            </h2>
+            <button onClick={() => setIsModalOpen(false)} style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '1.5rem' }}>&times;</button>
+          </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.5rem' }}>
-              <div style={{ background: 'var(--bg-main)', padding: '1rem', borderRadius: '8px', border: '1px solid var(--border)' }}>
-                <div className="text-muted" style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Invertido Histórico</div>
-                <div className="font-semibold" style={{ fontSize: '1.4rem', color: 'var(--text-main)', marginTop: '0.3rem' }}>{formatCurrency(totalAmount)}</div>
-              </div>
-              <div style={{ background: 'var(--bg-main)', padding: '1rem', borderRadius: '8px', border: '1px solid var(--border)' }}>
-                <div className="text-muted" style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Mes Récord ({bestMonth.label})</div>
-                <div className="font-semibold text-profit" style={{ fontSize: '1.4rem', marginTop: '0.3rem' }}>{formatCurrency(bestMonth.amount)}</div>
-              </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.5rem' }}>
+            <div style={{ background: 'var(--bg-main)', padding: '1rem', borderRadius: '8px', border: '1px solid var(--border)' }}>
+              <div className="text-muted" style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Invertido Histórico</div>
+              <div className="font-semibold" style={{ fontSize: '1.4rem', color: 'var(--text-main)', marginTop: '0.3rem' }}>{formatCurrency(totalAmount)}</div>
             </div>
-            
-            <div style={{ maxHeight: '55vh', overflowY: 'auto', paddingRight: '0.5rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-              {[...data].reverse().map(item => (
-                <div key={item.key} style={{ position: 'relative', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.75rem 1rem', borderRadius: '6px', background: 'var(--bg-hover)' }}>
-                  <div style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: `${Math.max(0, (item.amount / maxAmount) * 100)}%`, background: 'var(--accent)', opacity: 0.1, borderRadius: '6px', zIndex: 0 }}></div>
-                  <span style={{ fontSize: '0.95rem', textTransform: 'capitalize', zIndex: 1 }}>{item.label}</span>
-                  <span className="font-semibold" style={{ fontSize: '1.05rem', zIndex: 1 }}>{formatCurrency(item.amount)}</span>
-                </div>
-              ))}
+            <div style={{ background: 'var(--bg-main)', padding: '1rem', borderRadius: '8px', border: '1px solid var(--border)' }}>
+              <div className="text-muted" style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Mes Récord ({bestMonth.label})</div>
+              <div className="font-semibold text-profit" style={{ fontSize: '1.4rem', marginTop: '0.3rem' }}>{formatCurrency(bestMonth.amount)}</div>
             </div>
           </div>
-        </div>,
+          
+          <div style={{ maxHeight: '55vh', overflowY: 'auto', paddingRight: '0.5rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+            {[...data].reverse().map(item => (
+              <div key={item.key} style={{ position: 'relative', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.75rem 1rem', borderRadius: '6px', background: 'var(--bg-hover)' }}>
+                <div style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: `${Math.max(0, (item.amount / maxAmount) * 100)}%`, background: 'var(--accent)', opacity: 0.1, borderRadius: '6px', zIndex: 0 }}></div>
+                <span style={{ fontSize: '0.95rem', textTransform: 'capitalize', zIndex: 1 }}>{item.label}</span>
+                <span className="font-semibold" style={{ fontSize: '1.05rem', zIndex: 1 }}>{formatCurrency(item.amount)}</span>
+              </div>
+            ))}
+          </div>
+        </Modal>,
         document.body
       )}
     </>

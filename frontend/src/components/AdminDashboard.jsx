@@ -3,6 +3,7 @@ import { Trash2, Shield, AlertTriangle, Loader2 } from 'lucide-react';
 import api from '../api';
 import CorporateEventsManager from './CorporateEventsManager';
 import Reveal from './Reveal';
+import Modal from './Modal';
 
 export default function AdminDashboard({ user }) {
   const [users, setUsers] = useState([]);
@@ -201,9 +202,9 @@ export default function AdminDashboard({ user }) {
       </Reveal>
 
       {/* Toggle Status Modal */}
-      {confirmToggle && (
-        <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget && !actionLoading) setConfirmToggle(null); }}>
-          <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: '400px', padding: '1.5rem' }}>
+      <Modal open={Boolean(confirmToggle)} onClose={() => { if (!actionLoading) setConfirmToggle(null); }} style={{ maxWidth: '400px', padding: '1.5rem' }}>
+        {confirmToggle && (
+          <>
             <h2 style={{ marginTop: 0 }}>Confirmar Acción</h2>
             <p>¿Estás seguro que deseas <strong>{confirmToggle.is_active ? 'desactivar' : 'activar'}</strong> la cuenta de <strong>{confirmToggle.email}</strong>?</p>
             {confirmToggle.is_active && (
@@ -215,14 +216,14 @@ export default function AdminDashboard({ user }) {
                 {actionLoading ? 'Procesando...' : 'Confirmar'}
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </Modal>
 
       {/* Delete Request Modal */}
-      {confirmDelete && (
-        <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget && !actionLoading) setConfirmDelete(null); }}>
-          <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: '450px', padding: '1.5rem' }}>
+      <Modal open={Boolean(confirmDelete)} onClose={() => { if (!actionLoading) setConfirmDelete(null); }} style={{ maxWidth: '450px', padding: '1.5rem' }}>
+        {confirmDelete && (
+          <>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--loss)', marginBottom: '15px' }}>
               <AlertTriangle size={24} />
               <h2 style={{ margin: 0 }}>Eliminar cuenta</h2>
@@ -259,9 +260,9 @@ export default function AdminDashboard({ user }) {
                 </div>
               </>
             )}
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </Modal>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { toLocalDate } from '../chartDates';
 import { transactionValues } from '../investments';
 import { transactionsToCsv } from '../transactionsCsv';
 import Reveal from './Reveal';
+import Modal from './Modal';
 
 const formatCurrency = (value, currency) => {
   let validCurrency = currency;
@@ -564,33 +565,29 @@ export default function TransactionsList({ currency, onTransactionDeleted, refre
         )}
       </div>
 
-      {deletingId && (
-        <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) setDeletingId(null); }}>
-          <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: '400px' }}>
-            <div style={{ padding: '1.5rem', textAlign: 'center' }}>
-              <AlertTriangle size={48} color="var(--loss)" style={{ marginBottom: '1rem' }} />
-              <h3>¿Borrar transacción?</h3>
-              <p className="text-muted">Esta acción no se puede deshacer y el activo será descontado de tu portafolio.</p>
+      <Modal open={Boolean(deletingId)} onClose={() => setDeletingId(null)} style={{ maxWidth: '400px' }}>
+        <div style={{ padding: '1.5rem', textAlign: 'center' }}>
+          <AlertTriangle size={48} color="var(--loss)" style={{ marginBottom: '1rem' }} />
+          <h3>¿Borrar transacción?</h3>
+          <p className="text-muted">Esta acción no se puede deshacer y el activo será descontado de tu portafolio.</p>
 
-              <div style={{ display: 'flex', gap: '1rem', marginTop: '2rem' }}>
-                <button
-                  onClick={() => setDeletingId(null)}
-                  style={{ flex: 1, padding: '0.75rem', background: 'transparent', border: '1px solid var(--border)', color: 'var(--text-main)', borderRadius: '4px', cursor: 'pointer' }}
-                >
-                  Cancelar
-                </button>
-                <button
-                  onClick={confirmDelete}
-                  disabled={isDeleting}
-                  style={{ flex: 1, padding: '0.75rem', background: 'var(--loss)', border: 'none', color: 'white', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}
-                >
-                  {isDeleting ? 'Borrando...' : 'Sí, borrar'}
-                </button>
-              </div>
-            </div>
+          <div style={{ display: 'flex', gap: '1rem', marginTop: '2rem' }}>
+            <button
+              onClick={() => setDeletingId(null)}
+              style={{ flex: 1, padding: '0.75rem', background: 'transparent', border: '1px solid var(--border)', color: 'var(--text-main)', borderRadius: '4px', cursor: 'pointer' }}
+            >
+              Cancelar
+            </button>
+            <button
+              onClick={confirmDelete}
+              disabled={isDeleting}
+              style={{ flex: 1, padding: '0.75rem', background: 'var(--loss)', border: 'none', color: 'white', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}
+            >
+              {isDeleting ? 'Borrando...' : 'Sí, borrar'}
+            </button>
           </div>
         </div>
-      )}
+      </Modal>
     </>
   );
 }

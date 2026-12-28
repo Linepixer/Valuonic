@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Plus, Trash2, Calendar, TrendingDown, X, Info } from 'lucide-react';
 import api from '../api';
 import Reveal from './Reveal';
+import Modal from './Modal';
 
 // "split" is the stored name of a CEDEAR ratio change; "stock_split" multiplies holdings without touching the ratio.
 const EVENT_TYPE_LABELS = { split: 'Cambio de ratio', stock_split: 'Split' };
@@ -127,164 +128,160 @@ export default function CorporateEventsManager() {
         </button>
       </div>
 
-      {showForm && (
-        <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget && !formSubmitting) closeForm(); }}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '600px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: '1.5rem', borderBottom: '1px solid var(--border)' }}>
-              <h2 style={{ margin: 0, paddingRight: '1rem', lineHeight: '1.2' }}>Registrar cambio</h2>
-              <button onClick={closeForm} style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
-                <X size={24} />
-              </button>
-            </div>
-            <div style={{ padding: '1.5rem' }}>
-              <form onSubmit={handleSubmit}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '1.5rem' }}>
+      <Modal open={showForm} onClose={() => { if (!formSubmitting) closeForm(); }} style={{ maxWidth: '600px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: '1.5rem', borderBottom: '1px solid var(--border)' }}>
+          <h2 style={{ margin: 0, paddingRight: '1rem', lineHeight: '1.2' }}>Registrar cambio</h2>
+          <button onClick={closeForm} style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
+            <X size={24} />
+          </button>
+        </div>
+        <div style={{ padding: '1.5rem' }}>
+          <form onSubmit={handleSubmit}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '1.5rem' }}>
+              <div>
+                <label className="summary-label">Activo afectado <span className="text-loss">*</span></label>
+                <select
+                  value={formAssetId}
+                  onChange={e => setFormAssetId(e.target.value)}
+                  required
+                  style={{
+                    width: '100%',
+                    padding: '0.75rem',
+                    background: 'var(--bg-main)',
+                    border: '1px solid var(--border)',
+                    color: formAssetId === '' ? 'var(--text-muted)' : 'var(--text-main)',
+                    borderRadius: '4px',
+                    marginTop: '0.5rem'
+                  }}
+                >
+                  <option value="" disabled hidden>Seleccionar activo...</option>
+                  {assets.map(a => (
+                    <option key={a.id} value={a.id} style={{ color: 'var(--text-main)' }}>{a.ticker} - {a.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div style={{ opacity: formAssetId ? 1 : 0.4, pointerEvents: formAssetId ? 'auto' : 'none', transition: 'all 0.3s' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <label className="summary-label" style={{ marginBottom: 0 }}>
+                      {formType === 'stock_split' ? 'Split de la acción' : 'Ratio de conversión'} <span className="text-loss">*</span>
+                    </label>
+                    <div className="tooltip-container">
+                      <Info size={14} color="var(--text-muted)" style={{ cursor: 'help' }} />
+                      <div className="tooltip-content">
+                        {formType === 'stock_split'
+                          ? 'Para cuando la acción se divide y el ratio del CEDEAR se mantiene. Por ejemplo, 10 por 1 multiplica los CEDEARs por 10 sin cambiar el ratio vigente.'
+                          : 'Ingresá cuántos CEDEARs equivalían a 1 acción real ANTES del cambio, y cuántos equivalen AHORA. El sistema calculará el factor multiplicador automáticamente.'}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="currency-toggle" role="group" aria-label="Tipo de cambio">
+                    <button type="button" className={`toggle-btn ${formType === 'split' ? 'active' : ''}`} onClick={() => setFormType('split')}>Cambio de ratio</button>
+                    <button type="button" className={`toggle-btn ${formType === 'stock_split' ? 'active' : ''}`} onClick={() => setFormType('stock_split')}>Split</button>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '15px', background: 'var(--bg-main)', padding: '1rem', border: '1px solid var(--border)', borderRadius: '6px' }}>
+
+                  <div className="responsive-flex" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1rem', background: 'var(--bg-card)', borderRadius: '4px', border: '1px dashed var(--border)' }}>
+                    <span style={{ fontSize: '0.8rem', color: 'var(--text-main)', fontWeight: 'bold' }}>RATIO ACTUAL VIGENTE:</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span style={{ fontSize: '1.1rem', fontWeight: 'bold', color: 'var(--text-main)' }}>
+                        {assets.find(a => a.id === formAssetId)?.current_ratio || 1.0}
+                      </span>
+                      <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                        CEDEARs = <span style={{ color: 'var(--text-main)', fontSize: '1.1rem', fontWeight: 'bold' }}>1</span> {assets.find(a => a.id === formAssetId)?.ticker || 'Acción'}
+                      </span>
+                    </div>
+                  </div>
+
                   <div>
-                    <label className="summary-label">Activo afectado <span className="text-loss">*</span></label>
-                    <select
-                      value={formAssetId}
-                      onChange={e => setFormAssetId(e.target.value)}
-                      required
-                      style={{
-                        width: '100%',
-                        padding: '0.75rem',
-                        background: 'var(--bg-main)',
-                        border: '1px solid var(--border)',
-                        color: formAssetId === '' ? 'var(--text-muted)' : 'var(--text-main)',
-                        borderRadius: '4px',
-                        marginTop: '0.5rem'
-                      }}
-                    >
-                      <option value="" disabled hidden>Seleccionar activo...</option>
-                      {assets.map(a => (
-                        <option key={a.id} value={a.id} style={{ color: 'var(--text-main)' }}>{a.ticker} - {a.name}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div style={{ opacity: formAssetId ? 1 : 0.4, pointerEvents: formAssetId ? 'auto' : 'none', transition: 'all 0.3s' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '8px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <label className="summary-label" style={{ marginBottom: 0 }}>
-                          {formType === 'stock_split' ? 'Split de la acción' : 'Ratio de conversión'} <span className="text-loss">*</span>
-                        </label>
-                        <div className="tooltip-container">
-                          <Info size={14} color="var(--text-muted)" style={{ cursor: 'help' }} />
-                          <div className="tooltip-content">
-                            {formType === 'stock_split'
-                              ? 'Para cuando la acción se divide y el ratio del CEDEAR se mantiene. Por ejemplo, 10 por 1 multiplica los CEDEARs por 10 sin cambiar el ratio vigente.'
-                              : 'Ingresá cuántos CEDEARs equivalían a 1 acción real ANTES del cambio, y cuántos equivalen AHORA. El sistema calculará el factor multiplicador automáticamente.'}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="currency-toggle" role="group" aria-label="Tipo de cambio">
-                        <button type="button" className={`toggle-btn ${formType === 'split' ? 'active' : ''}`} onClick={() => setFormType('split')}>Cambio de ratio</button>
-                        <button type="button" className={`toggle-btn ${formType === 'stock_split' ? 'active' : ''}`} onClick={() => setFormType('stock_split')}>Split</button>
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '15px', background: 'var(--bg-main)', padding: '1rem', border: '1px solid var(--border)', borderRadius: '6px' }}>
-
-                      <div className="responsive-flex" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1rem', background: 'var(--bg-card)', borderRadius: '4px', border: '1px dashed var(--border)' }}>
-                        <span style={{ fontSize: '0.8rem', color: 'var(--text-main)', fontWeight: 'bold' }}>RATIO ACTUAL VIGENTE:</span>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <span style={{ fontSize: '1.1rem', fontWeight: 'bold', color: 'var(--text-main)' }}>
-                            {assets.find(a => a.id === formAssetId)?.current_ratio || 1.0}
-                          </span>
-                          <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                            CEDEARs = <span style={{ color: 'var(--text-main)', fontSize: '1.1rem', fontWeight: 'bold' }}>1</span> {assets.find(a => a.id === formAssetId)?.ticker || 'Acción'}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="summary-label" style={{ fontSize: '0.75rem', color: 'var(--accent)' }}>
-                          {formType === 'stock_split' ? 'PROPORCIÓN DEL SPLIT' : 'NUEVO RATIO A APLICAR'}
-                        </label>
-                        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'nowrap', gap: '12px', marginTop: '12px' }}>
-                          <input
-                            ref={newRatioInputRef}
-                            type="text"
-                            inputMode="numeric"
-                            value={formNewRatio}
-                            onChange={e => {
-                              const val = e.target.value;
-                              if (/^\d*$/.test(val)) {
-                                setFormNewRatio(val);
-                              }
-                            }}
-                            placeholder={formType === 'stock_split' ? '10' : 'Cantidad'}
-                            required={!!formAssetId}
-                            style={{ flex: '1', maxWidth: '120px', padding: '0.8rem', background: 'var(--bg-card)', border: formNewRatio ? '1px solid var(--accent)' : '1px solid var(--border)', color: 'var(--text-main)', borderRadius: '6px', textAlign: 'center', fontSize: '1rem', fontWeight: 'bold', transition: 'border 0.2s', outline: 'none' }}
-                          />
-                          <span style={{ fontSize: '0.95rem', color: 'var(--text-main)', whiteSpace: 'nowrap', fontWeight: '500' }}>
-                            {formType === 'stock_split' ? (
-                              <>por <span style={{ fontSize: '1.1rem', fontWeight: 'bold' }}>1</span></>
-                            ) : (
-                              <>CEDEARs = <span style={{ fontSize: '1.1rem', fontWeight: 'bold' }}>1</span> {assets.find(a => a.id === formAssetId)?.ticker || 'Acción'}</>
-                            )}
-                          </span>
-                        </div>
-                      </div>
-
-                    </div>
-                  </div>
-
-                  <div style={{ opacity: formAssetId ? 1 : 0.4, pointerEvents: formAssetId ? 'auto' : 'none', transition: 'all 0.3s' }}>
-                    <label className="summary-label">Fecha <span className="text-loss">*</span></label>
-                    <div style={{ position: 'relative', marginTop: '0.5rem' }}>
-                      <div 
-                        onClick={() => {
-                          if (dateInputRef.current && dateInputRef.current.showPicker) {
-                            try { dateInputRef.current.showPicker(); } catch { /* showPicker throws outside a user gesture; native input still works */ }
+                    <label className="summary-label" style={{ fontSize: '0.75rem', color: 'var(--accent)' }}>
+                      {formType === 'stock_split' ? 'PROPORCIÓN DEL SPLIT' : 'NUEVO RATIO A APLICAR'}
+                    </label>
+                    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'nowrap', gap: '12px', marginTop: '12px' }}>
+                      <input
+                        ref={newRatioInputRef}
+                        type="text"
+                        inputMode="numeric"
+                        value={formNewRatio}
+                        onChange={e => {
+                          const val = e.target.value;
+                          if (/^\d*$/.test(val)) {
+                            setFormNewRatio(val);
                           }
                         }}
-                        style={{
-                          width: '100%',
-                          padding: '0.75rem',
-                          background: 'var(--bg-main)',
-                          border: '1px solid var(--border)',
-                          color: formDate ? 'var(--text-main)' : 'var(--text-muted)',
-                          borderRadius: '4px',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center'
-                        }}
-                      >
-                        <span>{formDate || "Día de entrada en vigencia"}</span>
-                        <Calendar size={18} color="var(--text-muted)" />
-                        <input
-                          ref={dateInputRef}
-                          type="date"
-                          value={formDate}
-                          onChange={e => setFormDate(e.target.value)}
-                          required={!!formAssetId}
-                          style={{
-                            position: 'absolute',
-                            opacity: 0,
-                            width: '100%',
-                            height: '100%',
-                            top: 0,
-                            left: 0,
-                            pointerEvents: 'none'
-                          }}
-                        />
-                      </div>
+                        placeholder={formType === 'stock_split' ? '10' : 'Cantidad'}
+                        required={!!formAssetId}
+                        style={{ flex: '1', maxWidth: '120px', padding: '0.8rem', background: 'var(--bg-card)', border: formNewRatio ? '1px solid var(--accent)' : '1px solid var(--border)', color: 'var(--text-main)', borderRadius: '6px', textAlign: 'center', fontSize: '1rem', fontWeight: 'bold', transition: 'border 0.2s', outline: 'none' }}
+                      />
+                      <span style={{ fontSize: '0.95rem', color: 'var(--text-main)', whiteSpace: 'nowrap', fontWeight: '500' }}>
+                        {formType === 'stock_split' ? (
+                          <>por <span style={{ fontSize: '1.1rem', fontWeight: 'bold' }}>1</span></>
+                        ) : (
+                          <>CEDEARs = <span style={{ fontSize: '1.1rem', fontWeight: 'bold' }}>1</span> {assets.find(a => a.id === formAssetId)?.ticker || 'Acción'}</>
+                        )}
+                      </span>
                     </div>
                   </div>
-                </div>
 
-                <div style={{ marginTop: '1.5rem' }}>
-                  <button type="submit" disabled={formSubmitting || !formAssetId} style={{ width: '100%', padding: '1rem', background: 'var(--accent)', color: 'var(--accent-text)', border: 'none', borderRadius: '4px', cursor: (formSubmitting || !formAssetId) ? 'not-allowed' : 'pointer', fontWeight: 'bold' }}>
-                    {formSubmitting ? 'Guardando...' : 'Impactar cambio'}
-                  </button>
                 </div>
-              </form>
+              </div>
+
+              <div style={{ opacity: formAssetId ? 1 : 0.4, pointerEvents: formAssetId ? 'auto' : 'none', transition: 'all 0.3s' }}>
+                <label className="summary-label">Fecha <span className="text-loss">*</span></label>
+                <div style={{ position: 'relative', marginTop: '0.5rem' }}>
+                  <div 
+                    onClick={() => {
+                      if (dateInputRef.current && dateInputRef.current.showPicker) {
+                        try { dateInputRef.current.showPicker(); } catch { /* showPicker throws outside a user gesture; native input still works */ }
+                      }
+                    }}
+                    style={{
+                      width: '100%',
+                      padding: '0.75rem',
+                      background: 'var(--bg-main)',
+                      border: '1px solid var(--border)',
+                      color: formDate ? 'var(--text-main)' : 'var(--text-muted)',
+                      borderRadius: '4px',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center'
+                    }}
+                  >
+                    <span>{formDate || "Día de entrada en vigencia"}</span>
+                    <Calendar size={18} color="var(--text-muted)" />
+                    <input
+                      ref={dateInputRef}
+                      type="date"
+                      value={formDate}
+                      onChange={e => setFormDate(e.target.value)}
+                      required={!!formAssetId}
+                      style={{
+                        position: 'absolute',
+                        opacity: 0,
+                        width: '100%',
+                        height: '100%',
+                        top: 0,
+                        left: 0,
+                        pointerEvents: 'none'
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
+
+            <div style={{ marginTop: '1.5rem' }}>
+              <button type="submit" disabled={formSubmitting || !formAssetId} style={{ width: '100%', padding: '1rem', background: 'var(--accent)', color: 'var(--accent-text)', border: 'none', borderRadius: '4px', cursor: (formSubmitting || !formAssetId) ? 'not-allowed' : 'pointer', fontWeight: 'bold' }}>
+                {formSubmitting ? 'Guardando...' : 'Impactar cambio'}
+              </button>
+            </div>
+          </form>
         </div>
-      )}
+      </Modal>
 
       <Reveal className="card" style={{ padding: '0', marginBottom: '0' }}>
         <div style={{ padding: '20px', borderBottom: '1px solid var(--border)' }}>

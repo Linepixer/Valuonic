@@ -3,6 +3,7 @@ import { Trash2, AlertTriangle, Loader2 } from 'lucide-react';
 import api from '../api';
 import { useNavigate } from 'react-router-dom';
 import Reveal from './Reveal';
+import Modal from './Modal';
 
 export default function AccountSettings({ user }) {
   const [loadingTransactions, setLoadingTransactions] = useState(false);
@@ -184,112 +185,104 @@ export default function AccountSettings({ user }) {
       </Reveal>
 
       {/* Modal Confirmación Borrar Transacciones */}
-      {showDeleteTransactionsModal && (
-        <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget && !loadingTransactions) setShowDeleteTransactionsModal(false); }}>
-          <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: '420px' }}>
-            <div style={{ padding: '1.75rem', textAlign: 'center' }}>
-              <AlertTriangle size={44} color="var(--loss)" style={{ marginBottom: '1rem' }} />
-              <h3 style={{ fontSize: '1.15rem', marginBottom: '0.5rem' }}>¿Borrar todas las transacciones?</h3>
-              <p className="text-muted" style={{ fontSize: '0.875rem', lineHeight: '1.45' }}>
-                Esta acción eliminará todo tu historial de operaciones y tu portafolio quedará en cero. No se puede deshacer.
-              </p>
+      <Modal open={showDeleteTransactionsModal} onClose={() => { if (!loadingTransactions) setShowDeleteTransactionsModal(false); }} style={{ maxWidth: '420px' }}>
+        <div style={{ padding: '1.75rem', textAlign: 'center' }}>
+          <AlertTriangle size={44} color="var(--loss)" style={{ marginBottom: '1rem' }} />
+          <h3 style={{ fontSize: '1.15rem', marginBottom: '0.5rem' }}>¿Borrar todas las transacciones?</h3>
+          <p className="text-muted" style={{ fontSize: '0.875rem', lineHeight: '1.45' }}>
+            Esta acción eliminará todo tu historial de operaciones y tu portafolio quedará en cero. No se puede deshacer.
+          </p>
 
-              <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1.75rem' }}>
-                <button
-                  onClick={() => setShowDeleteTransactionsModal(false)}
-                  disabled={loadingTransactions}
-                  style={{
-                    flex: 1,
-                    padding: '0.75rem',
-                    background: 'transparent',
-                    border: '1px solid var(--border)',
-                    color: 'var(--text-main)',
-                    borderRadius: 'var(--radius-sm)',
-                    cursor: 'pointer'
-                  }}
-                >
-                  Cancelar
-                </button>
-                <button
-                  onClick={handleDeleteAllTransactions}
-                  disabled={loadingTransactions}
-                  style={{
-                    flex: 1,
-                    padding: '0.75rem',
-                    background: 'var(--loss)',
-                    border: 'none',
-                    color: 'white',
-                    borderRadius: 'var(--radius-sm)',
-                    cursor: loadingTransactions ? 'not-allowed' : 'pointer',
-                    fontWeight: 600,
-                    opacity: loadingTransactions ? 0.7 : 1,
-                    display: 'flex',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    height: '42px'
-                  }}
-                >
-                  {loadingTransactions ? <Loader2 className="animate-spin" size={20} /> : 'Sí, borrar todo'}
-                </button>
-              </div>
-            </div>
+          <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1.75rem' }}>
+            <button
+              onClick={() => setShowDeleteTransactionsModal(false)}
+              disabled={loadingTransactions}
+              style={{
+                flex: 1,
+                padding: '0.75rem',
+                background: 'transparent',
+                border: '1px solid var(--border)',
+                color: 'var(--text-main)',
+                borderRadius: 'var(--radius-sm)',
+                cursor: 'pointer'
+              }}
+            >
+              Cancelar
+            </button>
+            <button
+              onClick={handleDeleteAllTransactions}
+              disabled={loadingTransactions}
+              style={{
+                flex: 1,
+                padding: '0.75rem',
+                background: 'var(--loss)',
+                border: 'none',
+                color: 'white',
+                borderRadius: 'var(--radius-sm)',
+                cursor: loadingTransactions ? 'not-allowed' : 'pointer',
+                fontWeight: 600,
+                opacity: loadingTransactions ? 0.7 : 1,
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'center',
+                height: '42px'
+              }}
+            >
+              {loadingTransactions ? <Loader2 className="animate-spin" size={20} /> : 'Sí, borrar todo'}
+            </button>
           </div>
         </div>
-      )}
+      </Modal>
 
       {/* Modal Confirmación Eliminar Cuenta */}
-      {showDeleteAccountModal && (
-        <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget && !loadingAccount) setShowDeleteAccountModal(false); }}>
-          <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: '420px' }}>
-            <div style={{ padding: '1.75rem', textAlign: 'center' }}>
-              <AlertTriangle size={44} color="var(--loss)" style={{ marginBottom: '1rem' }} />
-              <h3 style={{ fontSize: '1.15rem', marginBottom: '0.5rem' }}>¿Solicitar eliminación de cuenta?</h3>
-              <p className="text-muted" style={{ fontSize: '0.875rem', lineHeight: '1.45' }}>
-                Te enviaremos un correo electrónico con un enlace seguro para confirmar la eliminación permanente de tu cuenta y todos tus datos.
-              </p>
+      <Modal open={showDeleteAccountModal} onClose={() => { if (!loadingAccount) setShowDeleteAccountModal(false); }} style={{ maxWidth: '420px' }}>
+        <div style={{ padding: '1.75rem', textAlign: 'center' }}>
+          <AlertTriangle size={44} color="var(--loss)" style={{ marginBottom: '1rem' }} />
+          <h3 style={{ fontSize: '1.15rem', marginBottom: '0.5rem' }}>¿Solicitar eliminación de cuenta?</h3>
+          <p className="text-muted" style={{ fontSize: '0.875rem', lineHeight: '1.45' }}>
+            Te enviaremos un correo electrónico con un enlace seguro para confirmar la eliminación permanente de tu cuenta y todos tus datos.
+          </p>
 
-              <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1.75rem' }}>
-                <button
-                  onClick={() => setShowDeleteAccountModal(false)}
-                  disabled={loadingAccount}
-                  style={{
-                    flex: 1,
-                    padding: '0.75rem',
-                    background: 'transparent',
-                    border: '1px solid var(--border)',
-                    color: 'var(--text-main)',
-                    borderRadius: 'var(--radius-sm)',
-                    cursor: 'pointer'
-                  }}
-                >
-                  Cancelar
-                </button>
-                <button
-                  onClick={handleRequestAccountDeletion}
-                  disabled={loadingAccount}
-                  style={{
-                    flex: 1,
-                    padding: '0.75rem',
-                    background: 'var(--loss)',
-                    border: 'none',
-                    color: 'white',
-                    borderRadius: 'var(--radius-sm)',
-                    cursor: loadingAccount ? 'not-allowed' : 'pointer',
-                    fontWeight: 600,
-                    opacity: loadingAccount ? 0.7 : 1,
-                    display: 'flex',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    height: '42px'
-                  }}
-                >
-                  {loadingAccount ? <Loader2 className="animate-spin" size={20} /> : 'Enviar correo'}
-                </button>
-              </div>
-            </div>
+          <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1.75rem' }}>
+            <button
+              onClick={() => setShowDeleteAccountModal(false)}
+              disabled={loadingAccount}
+              style={{
+                flex: 1,
+                padding: '0.75rem',
+                background: 'transparent',
+                border: '1px solid var(--border)',
+                color: 'var(--text-main)',
+                borderRadius: 'var(--radius-sm)',
+                cursor: 'pointer'
+              }}
+            >
+              Cancelar
+            </button>
+            <button
+              onClick={handleRequestAccountDeletion}
+              disabled={loadingAccount}
+              style={{
+                flex: 1,
+                padding: '0.75rem',
+                background: 'var(--loss)',
+                border: 'none',
+                color: 'white',
+                borderRadius: 'var(--radius-sm)',
+                cursor: loadingAccount ? 'not-allowed' : 'pointer',
+                fontWeight: 600,
+                opacity: loadingAccount ? 0.7 : 1,
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'center',
+                height: '42px'
+              }}
+            >
+              {loadingAccount ? <Loader2 className="animate-spin" size={20} /> : 'Enviar correo'}
+            </button>
           </div>
         </div>
-      )}
+      </Modal>
     </div>
   );
 }

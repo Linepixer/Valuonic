@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { User, LogOut, KeyRound, ChevronDown, Settings } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import ChangePasswordModal from './ChangePasswordModal';
+import Modal from './Modal';
 
 export default function AccountMenu({ user, onLogout }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -154,7 +155,7 @@ export default function AccountMenu({ user, onLogout }) {
         )}
       </div>
 
-      {showPasswordModal && (
+      <Modal open={showPasswordModal} onClose={() => setShowPasswordModal(false)} style={{ maxWidth: '400px' }}>
         <ChangePasswordModal
           onClose={() => setShowPasswordModal(false)}
           onSuccess={() => {
@@ -162,7 +163,7 @@ export default function AccountMenu({ user, onLogout }) {
             alert('¡Contraseña actualizada correctamente!');
           }}
         />
-      )}
+      </Modal>
     </>
   );
 }
