@@ -298,6 +298,27 @@ tbody tr:hover {
   }
 }
 
+/* The opening backwards. Its own keyframes, because reversing the ones that already ran would not start them again. */
+.modal-overlay.closing {
+  animation: modal-fade-out 0.2s ease-in forwards;
+}
+
+.modal-overlay.closing .modal-content {
+  animation: modal-sink 0.2s ease-in forwards;
+}
+
+@keyframes modal-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes modal-sink {
+  to {
+    transform: translateY(16px) scale(0.97);
+  }
+}
+
 /* Floating Action Button */
 .fab {
   position: fixed;

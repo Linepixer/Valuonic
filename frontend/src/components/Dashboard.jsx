@@ -20,6 +20,7 @@ import { getAssetIcon } from './AssetIcon';
 import ImportTransactions from './ImportTransactions';
 import XirrCard from './XirrCard';
 import Reveal from './Reveal';
+import Modal from './Modal';
 import { EntryContext } from '../context/EntryContext';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { PERIOD_COLUMN_SUFFIX, formatPct, getPeriodGain, getPeriodLabel } from '../periods';
@@ -796,21 +797,17 @@ export default function Dashboard({ currency }) {
         </button>
       )}
 
-      {isModalOpen && (
-        <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) setIsModalOpen(false); }}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1.5rem', borderBottom: '1px solid var(--border)' }}>
-              <h2 style={{ margin: 0 }}>Nueva transacción</h2>
-              <button onClick={() => setIsModalOpen(false)} style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
-                <X size={24} />
-              </button>
-            </div>
-            <div style={{ padding: '1.5rem' }}>
-              <TransactionForm onTransactionAdded={handleTransactionAdded} />
-            </div>
-          </div>
+      <Modal open={isModalOpen} onClose={() => setIsModalOpen(false)}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1.5rem', borderBottom: '1px solid var(--border)' }}>
+          <h2 style={{ margin: 0 }}>Nueva transacción</h2>
+          <button onClick={() => setIsModalOpen(false)} style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
+            <X size={24} />
+          </button>
         </div>
-      )}
+        <div style={{ padding: '1.5rem' }}>
+          <TransactionForm onTransactionAdded={handleTransactionAdded} />
+        </div>
+      </Modal>
     </div>
   );
 }
