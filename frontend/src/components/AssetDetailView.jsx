@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { ArrowLeft, RefreshCw, AlertTriangle } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, ReferenceLine, Tooltip, ResponsiveContainer, useChartWidth } from 'recharts';
-import { axisDateFormatter, formatTooltipDate, toIsoDate } from '../chartDates';
+import { dateAxisProps, formatTooltipDate, toIsoDate } from '../chartDates';
 import api from '../api';
 import { adjustForSplits, visibleSplits } from '../splits';
 import { getAssetIcon } from './AssetIcon';
@@ -60,6 +60,7 @@ export default function AssetDetailView({ asset, currency, onBack }) {
     if (filtered.length < 2) return data.slice(-2);
     return filtered;
   }, [data, timeRange]);
+  const dateAxis = useMemo(() => dateAxisProps(filteredData), [filteredData]);
 
   useEffect(() => {
     const fetchHistory = async () => {
@@ -192,7 +193,7 @@ export default function AssetDetailView({ asset, currency, onBack }) {
                   tick={{ fill: 'var(--text-muted)', fontSize: 12 }}
                   dy={10}
                   minTickGap={40}
-                  tickFormatter={axisDateFormatter(timeRange)}
+                  {...dateAxis}
                 />
                 <YAxis
                   axisLine={false}

@@ -13,11 +13,28 @@ export const toIsoDate = (date) => {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 };
 
+// Every day of the last year up to today, so a chart with nothing to show yet still has real dates on its axis.
+export const lastYearDays = (today = new Date()) => Array.from({ length: 366 }, (_, i) => (
+  toIsoDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 365 + i))
+));
+
 const formatDayMonth = (iso) => toLocalDate(iso).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' });
 
 const formatMonthYear = (iso) => toLocalDate(iso).toLocaleDateString('es-AR', { month: 'short', year: 'numeric' });
 
-// "17 oct" fits periods up to a year; across several years the axis needs the year instead of the day.
-export const axisDateFormatter = (range) => (range === 'MAX' ? formatMonthYear : formatDayMonth);
+const DAY_MS = 86400000;
+
+// "17 oct" fits up to a year of data; beyond that the axis needs the year instead of the day, and only the first
+// day of each month can carry a label, or the same month would show up twice.
+export const dateAxisProps = (data) => {
+  const days = data.map(d => d.date);
+  if (days.length === 0 || toLocalDate(days.at(-1)) - toLocalDate(days[0]) < 367 * DAY_MS) {
+    return { tickFormatter: formatDayMonth };
+  }
+  return {
+    tickFormatter: formatMonthYear,
+    ticks: days.filter((day, i) => i === 0 || day.slice(0, 7) !== days[i - 1].slice(0, 7)),
+  };
+};
 
 export const formatTooltipDate = (iso) => `${formatDayMonth(iso)} ${toLocalDate(iso).getFullYear()}`;

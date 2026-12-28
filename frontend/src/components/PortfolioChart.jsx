@@ -1,6 +1,6 @@
 import { useState, useMemo, memo } from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { axisDateFormatter, formatTooltipDate, toIsoDate } from '../chartDates';
+import { dateAxisProps, formatTooltipDate, lastYearDays, toIsoDate } from '../chartDates';
 
 function PortfolioChart({ data, isArs, range, onRangeChange, startDate, isGain }) {
   const [internalRange, setInternalRange] = useState('1M');
@@ -10,14 +10,9 @@ function PortfolioChart({ data, isArs, range, onRangeChange, startDate, isGain }
 
   const isEmpty = !data || data.length === 0;
 
-  const chartData = useMemo(() => isEmpty ? [
-    { date: '2024-01-01', total_value_usd: 0, total_value_ars: 0 },
-    { date: '2024-02-01', total_value_usd: 0, total_value_ars: 0 },
-    { date: '2024-03-01', total_value_usd: 0, total_value_ars: 0 },
-    { date: '2024-04-01', total_value_usd: 0, total_value_ars: 0 },
-    { date: '2024-05-01', total_value_usd: 0, total_value_ars: 0 },
-    { date: '2024-06-01', total_value_usd: 0, total_value_ars: 0 }
-  ] : data, [data, isEmpty]);
+  const chartData = useMemo(() => isEmpty
+    ? lastYearDays().map(date => ({ date, total_value_usd: 0, total_value_ars: 0 }))
+    : data, [data, isEmpty]);
 
   const filteredData = useMemo(() => {
     // The backend's period start is the baseline of the gain shown above, so the chart starts exactly there.
@@ -41,6 +36,7 @@ function PortfolioChart({ data, isArs, range, onRangeChange, startDate, isGain }
     
     return filtered.length >= 2 ? filtered : chartData.slice(-2);
   }, [chartData, timeRange, startDate]);
+  const dateAxis = useMemo(() => dateAxisProps(filteredData), [filteredData]);
 
   const dataKey = isArs ? 'total_value_ars' : 'total_value_usd';
   
@@ -130,7 +126,7 @@ function PortfolioChart({ data, isArs, range, onRangeChange, startDate, isGain }
             tick={{ fill: 'var(--text-muted)', fontSize: 12 }} 
             dy={10}
             minTickGap={30}
-            tickFormatter={axisDateFormatter(timeRange)}
+            {...dateAxis}
           />
           <YAxis 
             axisLine={false} 
