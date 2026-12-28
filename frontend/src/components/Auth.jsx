@@ -198,35 +198,35 @@ export default function Auth({ onLogin }) {
         <div className="auth-left">
           <div className="auth-visual-content">
             <h1 className="auth-visual-title">Invertí con <span>claridad</span></h1>
-            <p className="auth-visual-desc">Controla tus inversiones con una aplicación para el mercado argentino.</p>
+            <p className="auth-visual-desc">Controlá tus inversiones con una aplicación para el mercado argentino.</p>
 
             <ul className="auth-features-list">
               <li>
                 <div className="feature-icon"></div>
                 <div className="feature-text">
                   <h3>Plataforma 100% bimonetaria</h3>
-                  <p>Controla tus inversiones en pesos y dolares sin que la inflacion argentina te distorcione tus ganancias.</p>
+                  <p>Controlá tus inversiones en pesos y dólares sin que la inflación argentina te distorsione tus ganancias.</p>
                 </div>
               </li>
               <li>
                 <div className="feature-icon"></div>
                 <div className="feature-text">
-                  <h3>Cotizacion en tiempo real y valuacion total de tu portafolio</h3>
-                  <p>Combina CEDEARs, Criptos, Dolares y mira el valor total de tus activos de forma centralizada y a la cotizacion del momento.</p>
+                  <h3>Cotización en tiempo real y valuación total de tu portafolio</h3>
+                  <p>Combiná CEDEARs, Criptos, Dólares y mirá el valor total de tus activos de forma centralizada y a la cotización del momento.</p>
                 </div>
               </li>
               <li>
                 <div className="feature-icon"></div>
                 <div className="feature-text">
-                  <h3>Evolucion historica de tu patrimonio</h3>
-                  <p>Medi la evolucion de tu patrimonio con el paso del tiempo y consulta la cotizacion de tus activos en el pasado.</p>
+                  <h3>Evolución histórica de tu patrimonio</h3>
+                  <p>Medí la evolución de tu patrimonio con el paso del tiempo y consultá la cotización de tus activos en el pasado.</p>
                 </div>
               </li>
               <li>
                 <div className="feature-icon"></div>
                 <div className="feature-text">
-                  <h3>Compara el rendimiento anualizado de tus inversiones frente a la inflacion</h3>
-                  <p>Revisa si le ganaste a la inflacion del dolar con el calculo preciso de tu rendimiento anualizado.</p>
+                  <h3>Compará el rendimiento anualizado de tus inversiones frente a la inflación</h3>
+                  <p>Revisá si le ganaste a la inflación del dólar con el cálculo preciso de tu rendimiento anualizado.</p>
                 </div>
               </li>
             </ul>
