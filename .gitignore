@@ -220,3 +220,7 @@ Thumbs.db
 
 # Datos privados locales
 private/
+
+# Backups: their keys, and the copies kept in the default folder
+backup.env
+backups/

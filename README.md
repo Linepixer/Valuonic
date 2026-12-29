@@ -132,6 +132,7 @@ The code is built into the images, so **after changing any code, rebuild with `d
 | Update market data (prices, splits) | `docker compose exec api python -m app.sync_prices` |
 | Open a database shell | `docker compose exec db psql -U valuonic -d valuonic` |
 | Run the backend tests | `docker compose run --rm --no-deps -v "$PWD/tests:/app/tests:ro" api python -m unittest discover -s tests` |
+| Run the backup tests | `docker build -t valuonic-backup backup && docker run --rm -v "$PWD/backup:/app:ro" --entrypoint python3 valuonic-backup -m unittest` |
 | Stop everything (data is kept) | `docker compose down` |
 | Start from scratch (**deletes your local database**) | `docker compose down -v` |
 
@@ -238,6 +239,7 @@ There is nothing to configure. `.gitattributes` makes Git use LF line endings on
 |---|---|
 | `backend/` | FastAPI app (`app/`) and database migrations (`alembic/`). |
 | `frontend/` | React + Vite app, served by nginx in Docker. |
+| `backup/` | Nightly database backups, used only in production. |
 | `samples/` | Demo transactions used by `seed_demo`, in the same format as the CSV import. |
 | `docker-compose.yml` | Local development stack. |
 | `docker-compose.prod.yml` | Production stack, using prebuilt images. |
@@ -255,6 +257,56 @@ On every push to `main`, GitHub Actions builds the images and publishes them to 
   ```bash
   docker compose -f docker-compose.prod.yml up -d --force-recreate api
   ```
+
+### Backups
+
+Every night at 03:00, Buenos Aires time, the `backup` service copies the whole database, checks the copy, encrypts it and stores it in two places: a folder on the server and a private [Cloudflare R2](https://developers.cloudflare.com/r2/) bucket.
+
+- **What is kept:** the last 3 daily, 3 weekly and 3 monthly copies. An old one is deleted only after the new one has been stored and read back.
+- **Emails:** the addresses in `ADMIN_EMAILS` get a summary every Monday, and an alert when a night fails three times in a row. They are sent with the same SMTP account as the rest of the app.
+- **Spending:** R2 has no spending cap, so nothing is uploaded if the bucket would go over 1 GB or 20 files. The free plan includes 10 GB.
+
+**Setting it up**
+
+1. In Cloudflare, create a private R2 bucket and an API token with **Object Read & Write** on that bucket only.
+2. On the server, copy [`backup.env.example`](backup.env.example) to `backup.env`, next to the compose file, and fill it in. The keys are not in `.env` because the API reads that file, and the service exposed to the internet shouldn't be able to delete the backups.
+3. Set `BACKUP_DIR` in `.env` to a folder on another disk, if there is one.
+4. Start it, take the first copy and check that the emails arrive:
+
+   ```bash
+   docker compose -f docker-compose.prod.yml up -d --no-deps backup watchtower
+   docker exec valuonic-backup backup now
+   docker exec valuonic-backup backup report
+   ```
+
+**Keep `BACKUP_ENCRYPTION_KEY` somewhere outside the server too**, along with a copy of `.env` and `backup.env`. Without that key no copy can be opened, and those files are not part of the backup.
+
+| To… | Run |
+|---|---|
+| See the copies | `docker exec valuonic-backup backup list` |
+| Take a copy now | `docker exec valuonic-backup backup now` |
+| Rehearse a restore | `docker exec valuonic-backup backup restore latest` |
+| See what happened last night | `docker logs valuonic-backup` |
+
+**Restoring a copy**
+
+The rehearsal loads the copy into a separate database, compares it with the current one table by table and deletes it, without touching the live data. `latest` can also be a date, such as `2026-12-28`, and `--from r2` skips the copies on the server. When the numbers look right, use it for real:
+
+```bash
+docker exec valuonic-backup backup restore 2026-12-28 --apply
+docker compose -f docker-compose.prod.yml restart api
+```
+
+The database that was in use is not deleted: it stays as `valuonic_before_<date>_<time>`, in case you need to go back.
+
+On a new server, set up `.env` and `backup.env` with the same values as before, start the stack and run the same two commands.
+
+The copies are standard files, so they can also be opened without Valuonic, with GnuPG and the PostgreSQL client tools:
+
+```bash
+gpg --output valuonic.dump --decrypt valuonic-2026-12-28.dump.gpg
+pg_restore --no-owner --dbname=<an empty database> valuonic.dump
+```
 
 ## Contributing
 

@@ -30,12 +30,28 @@ services:
       - api
     restart: unless-stopped
 
+  backup:
+    image: ghcr.io/linepixer/valuonic-backup:latest
+    container_name: valuonic-backup
+    env_file:
+      - .env
+      # Kept out of .env because the API reads it: the service exposed to the internet shouldn't hold these keys.
+      - backup.env
+    volumes:
+      - ${BACKUP_DIR:-./backups}:/backups
+    tmpfs:
+      # The image is based on postgres, which would leave an empty data volume behind on every update.
+      - /var/lib/postgresql/data
+    depends_on:
+      - db
+    restart: unless-stopped
+
   watchtower:
     image: containrrr/watchtower
     container_name: watchtower
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-    command: --cleanup --interval 300 valuonic-api valuonic-web
+    command: --cleanup --interval 300 valuonic-api valuonic-web valuonic-backup
     environment:
       - DOCKER_API_VERSION=1.40
     restart: unless-stopped
