@@ -258,55 +258,121 @@ On every push to `main`, GitHub Actions builds the images and publishes them to 
   docker compose -f docker-compose.prod.yml up -d --force-recreate api
   ```
 
+- The stack also needs a `backup.env` file. [Backups](#backups) explains how to create it, or how to go without backups.
+
 ### Backups
 
-Every night at 03:00, Buenos Aires time, the `backup` service copies the whole database, checks the copy, encrypts it and stores it in two places: a folder on the server and a private [Cloudflare R2](https://developers.cloudflare.com/r2/) bucket.
+The `backup` container saves a copy of the whole database every night at 3:00, Buenos Aires time. Copies are encrypted and stored in two places: a folder on the server and a [Cloudflare R2](https://developers.cloudflare.com/r2/) bucket. It is only part of `docker-compose.prod.yml`, so nothing is backed up in local development.
 
-- **What is kept:** the last 3 daily, 3 weekly and 3 monthly copies. An old one is deleted only after the new one has been stored and read back.
-- **Emails:** the addresses in `ADMIN_EMAILS` get a summary every Monday, and an alert when a night fails three times in a row. They are sent with the same SMTP account as the rest of the app.
-- **Spending:** R2 has no spending cap, so nothing is uploaded if the bucket would go over 1 GB or 20 files. The free plan includes 10 GB.
+It keeps 3 daily, 3 weekly and 3 monthly copies. Sunday's copy is also saved as the weekly one, and the one from the 1st as the monthly one. If one of those nights fails, the next copy takes its place. Old copies are deleted after the new one has been uploaded and checked. Keep in mind that a deleted account stays in the older copies for up to three months.
 
-**Setting it up**
+If a backup fails, it is tried again twice, half an hour apart. If it still doesn't work, everyone in `ADMIN_EMAILS` gets an email with the reason. They also get a short summary every Monday, so if a Monday goes by without one, check the container. Emails use the SMTP settings in `.env`.
 
-1. In Cloudflare, create a private R2 bucket and an API token with **Object Read & Write** on that bucket only.
-2. On the server, copy [`backup.env.example`](backup.env.example) to `backup.env`, next to the compose file, and fill it in. The keys are not in `.env` because the API reads that file, and the service exposed to the internet shouldn't be able to delete the backups.
-3. Set `BACKUP_DIR` in `.env` to a folder on another disk, if there is one.
-4. Start it, take the first copy and check that the emails arrive:
+If you don't want backups, delete the `backup` service from `docker-compose.prod.yml`. With the service there, the stack won't start without a `backup.env` file.
+
+#### Setting up backups
+
+1. Activate R2 in your Cloudflare account and create a private bucket just for this. Cloudflare asks for a payment method, but the first 10 GB are free and a small database takes less than 1 MB per copy. R2 has no spending limit, so the container stops uploading if the bucket would go over 1 GB or 20 files. You can also create a budget alert in Cloudflare's billing page.
+
+2. In the R2 page, go to **Manage API Tokens** and create a token with the **Object Read & Write** permission, only for that bucket. The keys are shown once, so save them before closing the page.
+
+3. On the server, copy `backup.env.example` as `backup.env`, in the same folder as `docker-compose.prod.yml`, and fill it in:
+
+   | Variable | Value |
+   |---|---|
+   | `R2_BUCKET` | Name of the bucket. |
+   | `R2_ENDPOINT` | `https://<account id>.r2.cloudflarestorage.com`. It is in the R2 page, as "S3 API". |
+   | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | The keys of the token. |
+   | `BACKUP_ENCRYPTION_KEY` | Password for the copies. Generate one with `openssl rand -hex 20`. |
+
+   They are not in `.env` because the API container loads that file, and it doesn't need access to the backups.
+
+4. In `.env`, set `BACKUP_DIR` to the folder for the copies on the server, on a different disk if you have one. The default is `./backups`.
+
+5. Start the stack, make a first copy and send the summary email to check that both work:
 
    ```bash
-   docker compose -f docker-compose.prod.yml up -d --no-deps backup watchtower
+   docker compose -f docker-compose.prod.yml up -d
    docker exec valuonic-backup backup now
    docker exec valuonic-backup backup report
    ```
 
-**Keep `BACKUP_ENCRYPTION_KEY` somewhere outside the server too**, along with a copy of `.env` and `backup.env`. Without that key no copy can be opened, and those files are not part of the backup.
+Save `.env` and `backup.env` somewhere outside the server, such as a password manager. They are not included in the copies, and a copy can't be opened without its `BACKUP_ENCRYPTION_KEY`.
 
-| To… | Run |
-|---|---|
-| See the copies | `docker exec valuonic-backup backup list` |
-| Take a copy now | `docker exec valuonic-backup backup now` |
-| Rehearse a restore | `docker exec valuonic-backup backup restore latest` |
-| See what happened last night | `docker logs valuonic-backup` |
-
-**Restoring a copy**
-
-The rehearsal loads the copy into a separate database, compares it with the current one table by table and deletes it, without touching the live data. `latest` can also be a date, such as `2026-12-28`, and `--from r2` skips the copies on the server. When the numbers look right, use it for real:
+If you change `backup.env` later, recreate the container so it reads the new values:
 
 ```bash
-docker exec valuonic-backup backup restore 2026-12-28 --apply
+docker compose -f docker-compose.prod.yml up -d --force-recreate backup
+```
+
+#### Backup commands
+
+Run them on the server. The output is in Spanish, like the app.
+
+| Command | What it does |
+|---|---|
+| `docker exec valuonic-backup backup list` | Lists the copies in R2 and on the server. |
+| `docker exec valuonic-backup backup now` | Makes a copy now. If there is already one from today, it is replaced. |
+| `docker exec valuonic-backup backup report` | Sends the Monday summary now. |
+| `docker exec valuonic-backup backup restore latest` | Tests the latest copy. It doesn't change your data. |
+| `docker exec valuonic-backup backup restore latest --apply` | Replaces your data with the latest copy. |
+| `docker logs valuonic-backup` | Shows what happened on previous nights, with the full error messages. It starts over when the container is updated. |
+
+`restore` also accepts a date instead of `latest`, for example `restore 2027-03-12`. It uses the copy on the server if there is one, and R2 otherwise. Add `--from r2` to always download it from R2.
+
+#### Restoring a backup
+
+Test the copy first, without `--apply`. It is loaded into a temporary database, which is deleted at the end, and you get the number of rows of each table next to the current ones:
+
+```
+$ docker exec valuonic-backup backup restore 2027-03-12
+[14/03/2027 10:20:31] Usando la copia del 12/03/2027 (Disco del servidor, 0,6 MB)
+
+Tabla                    Copia   Base actual
+alembic_version              1             1
+asset_prices             20075         20111
+assets                      18            18
+corporate_events             4             4
+transactions                18            21
+user_sessions                2             3
+users                        1             1
+
+[14/03/2027 10:20:33] La copia sirve. Fue solo una prueba: la base actual no se tocó. Para usarla de verdad, agregá --apply
+```
+
+If it looks right, run it again with `--apply` and restart the API:
+
+```bash
+docker exec valuonic-backup backup restore 2027-03-12 --apply
 docker compose -f docker-compose.prod.yml restart api
 ```
 
-The database that was in use is not deleted: it stays as `valuonic_before_<date>_<time>`, in case you need to go back.
-
-On a new server, set up `.env` and `backup.env` with the same values as before, start the stack and run the same two commands.
-
-The copies are standard files, so they can also be opened without Valuonic, with GnuPG and the PostgreSQL client tools:
+The app goes back to how it was that night, so anything added later won't be there. The replaced database is not deleted. It is renamed to `valuonic_before_<date>_<time>`, and the command prints the exact name. When you no longer need it, delete it with:
 
 ```bash
-gpg --output valuonic.dump --decrypt valuonic-2026-12-28.dump.gpg
-pg_restore --no-owner --dbname=<an empty database> valuonic.dump
+docker exec valuonic-db dropdb -U <POSTGRES_USER> valuonic_before_20270314_102512
 ```
+
+To recover on a new server, copy your `.env` and `backup.env` there, start the stack and run the same two commands with `latest`. The copy will come from R2.
+
+The copies are normal PostgreSQL dumps encrypted with GPG, so you can also open them without this container. GPG will ask for the `BACKUP_ENCRYPTION_KEY`:
+
+```bash
+gpg --output valuonic.dump --decrypt valuonic-2027-03-12.dump.gpg
+pg_restore --no-owner --dbname=<empty database> valuonic.dump
+```
+
+#### Backup errors
+
+| Message | What to check |
+|---|---|
+| `falta completar R2_...` | That variable is empty in `backup.env`. |
+| `SignatureDoesNotMatch`, `AccessDenied` | The R2 keys, the bucket name and the permission of the token. |
+| `No se subió nada, para no arriesgar un cobro` | The bucket reached the 1 GB or 20 files limit. See what is taking up space. |
+| `La base no tiene ningún usuario` | The database is empty. The copy is not saved, so it doesn't replace a good one. |
+| `No se pudo descifrar` | The copy is damaged or was made with a different `BACKUP_ENCRYPTION_KEY`. Try another date or `--from r2`. |
+
+The time, the number of copies and the limits are at the top of [`backup/backup.py`](backup/backup.py).
 
 ## Contributing
 
