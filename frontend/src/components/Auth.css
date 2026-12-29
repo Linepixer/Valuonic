@@ -184,6 +184,7 @@ h1, h2, h3, h4, h5, h6, .auth-visual-title, .auth-title {
 
 /* Google Button & Divider */
 .btn-google {
+  font-family: inherit;
   width: 100%;
   padding: 0.65rem;
   background: transparent;
@@ -276,14 +277,6 @@ h1, h2, h3, h4, h5, h6, .auth-visual-title, .auth-title {
   color: #475569;
 }
 
-select.auth-input:invalid {
-  color: #9ca3af;
-}
-
-select.auth-input option {
-  color: #e0e3e7;
-}
-
 .password-input-wrapper {
   position: relative;
   display: flex;
@@ -313,6 +306,7 @@ select.auth-input option {
 }
 
 .auth-forgot-link {
+  font-family: inherit;
   background: none;
   border: none;
   color: #10B981;
@@ -388,6 +382,7 @@ select.auth-input option {
 
 /* Submit Button */
 .btn-auth-submit {
+  font-family: inherit;
   width: 100%;
   padding: 0.75rem;
   background: #10B981;
@@ -431,29 +426,6 @@ select.auth-input option {
 
 .auth-switch span:hover {
   color: #10B981;
-}
-
-/* Date Pickers Grouping */
-.auth-date-group {
-  display: flex;
-  gap: 0.5rem;
-}
-.auth-date-group select {
-  flex: 1;
-  padding: 0.75rem;
-  background: #0E1318;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: #e0e3e7;
-  border-radius: 8px;
-  outline: none;
-}
-.auth-date-group select:focus {
-  border-color: #10B981;
-  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.4);
-}
-.auth-date-group select option {
-  background: #0E1318;
-  color: #e0e3e7;
 }
 
 /* Footer */

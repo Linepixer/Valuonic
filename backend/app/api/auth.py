@@ -5,7 +5,8 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.services import user_service, session_service
 from app.core import security
-from app.core.rate_limit import limiter
+from app.core.passwords import password_problem
+from app.core.rate_limit import LoginAttempts, limiter
 from app.config import settings
 from app.utils.email import send_verification_email, send_password_reset_email
 from app.models.user import User
@@ -27,15 +28,23 @@ def login(
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db)
 ):
+    if LoginAttempts.is_blocked(form_data.username):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Demasiados intentos fallidos. Esperá 15 minutos o recuperá tu contraseña."
+        )
+
     user = user_service.get_user_by_email(db, email=form_data.username)
     
     # Generic error message to prevent email enumeration
     if not user or not user_service.verify_password(form_data.password, user.hashed_password):
+        LoginAttempts.record_failure(form_data.username)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Email o contraseña incorrectos",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    LoginAttempts.clear(form_data.username)
         
     if not user.is_active:
         raise HTTPException(
@@ -190,8 +199,12 @@ def reset_password(request: Request, body: ResetPasswordRequest, response: Respo
         if salt is not None and salt != current_salt:
             raise HTTPException(status_code=400, detail="Este enlace ya ha sido utilizado")
             
+        if problem := password_problem(body.new_password, user.email, user.name):
+            raise HTTPException(status_code=422, detail=problem)
+
         user.hashed_password = user_service.get_password_hash(body.new_password)
         db.commit()
+        LoginAttempts.clear(user.email)
 
         # A reset usually means the old password may be compromised: sign out every device.
         session_service.revoke_all_sessions(db, user.id)

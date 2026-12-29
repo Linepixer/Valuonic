@@ -157,6 +157,7 @@ export default function AccountMenu({ user, onLogout }) {
 
       <Modal open={showPasswordModal} onClose={() => setShowPasswordModal(false)} style={{ maxWidth: '400px' }}>
         <ChangePasswordModal
+          user={user}
           onClose={() => setShowPasswordModal(false)}
           onSuccess={() => {
             setShowPasswordModal(false);

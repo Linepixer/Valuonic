@@ -439,6 +439,32 @@ input:focus, select:focus, textarea:focus {
   margin-top: 0 !important;
 }
 
+.password-meter-bars {
+  display: flex;
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.password-meter-bars span {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.09);
+  transition: background 0.25s;
+}
+
+.password-meter p {
+  margin: 7px 0 0;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.password-meter.pending { color: var(--text-muted); }
+.password-meter.rejected { color: var(--loss); }
+.password-meter.fair { color: #F59E0B; }
+.password-meter.good { color: var(--profit); }
+.password-meter .filled { background: currentColor; }
+
 /* Tooltip */
 .tooltip-container {
   position: relative;

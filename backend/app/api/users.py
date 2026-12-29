@@ -9,6 +9,7 @@ from app.models.transaction import Transaction
 from app.api.dependencies import get_current_user
 from app.core import security
 from app.utils.email import send_verification_email, send_account_deletion_email
+from app.core.passwords import password_problem
 from app.core.rate_limit import limiter
 import jwt
 
@@ -28,6 +29,9 @@ def create_user(request: Request, user: UserCreate, db: Session = Depends(get_db
             detail="Ya existe una cuenta con ese email"
         )
     
+    if problem := password_problem(user.password, user.email, user.name):
+        raise HTTPException(status_code=422, detail=problem)
+
     # Llamamos al servicio para que lo encripte y lo guarde
     new_user = user_service.create_user(db=db, user=user)
     
@@ -49,6 +53,9 @@ def change_password(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    if problem := password_problem(body.new_password, current_user.email, current_user.name):
+        raise HTTPException(status_code=422, detail=problem)
+
     success = user_service.change_user_password(db, current_user, body.current_password, body.new_password)
     if not success:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="La contraseña actual es incorrecta")

@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { X, AlertTriangle, Eye, EyeOff } from 'lucide-react';
 import api from '../api';
+import PasswordMeter from './PasswordMeter';
+import { isAccepted, ratePassword } from '../passwordRules';
 
-export default function ChangePasswordModal({ onClose, onSuccess }) {
+export default function ChangePasswordModal({ user, onClose, onSuccess }) {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -11,17 +13,21 @@ export default function ChangePasswordModal({ onClose, onSuccess }) {
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  const passwordRating = ratePassword(newPassword, { email: user?.email, name: user?.name });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
+    if (!isAccepted(passwordRating)) {
+      setError('Revisá la contraseña nueva');
+      return;
+    }
+
     if (newPassword !== confirmPassword) {
       setError('Las contraseñas nuevas no coinciden');
       return;
     }
-
-
 
     setLoading(true);
     try {
@@ -62,6 +68,7 @@ export default function ChangePasswordModal({ onClose, onSuccess }) {
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 required
+                autoComplete="current-password"
                 style={{ flex: 1, color: 'white', outline: 'none', minWidth: 0 }}
               />
               <button
@@ -82,6 +89,8 @@ export default function ChangePasswordModal({ onClose, onSuccess }) {
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 required
+                autoComplete="new-password"
+                aria-describedby="change-password-hint"
                 style={{ flex: 1, color: 'white', outline: 'none', minWidth: 0 }}
               />
               <button
@@ -92,6 +101,7 @@ export default function ChangePasswordModal({ onClose, onSuccess }) {
                 {showNew ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             </div>
+            <PasswordMeter id="change-password-hint" rating={passwordRating} />
           </div>
 
           <div>
@@ -102,6 +112,7 @@ export default function ChangePasswordModal({ onClose, onSuccess }) {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
+                autoComplete="new-password"
                 style={{ flex: 1, color: 'white', outline: 'none', minWidth: 0 }}
               />
               <button

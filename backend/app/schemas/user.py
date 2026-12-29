@@ -1,12 +1,10 @@
-from pydantic import BaseModel, EmailStr, ConfigDict
+from pydantic import BaseModel, EmailStr, ConfigDict, Field
 from uuid import UUID
 from datetime import datetime
 
 class UserBase(BaseModel):
     email: EmailStr
-    name: str | None = None
-    birth_date: datetime | None = None
-    country: str | None = None
+    name: str | None = Field(default=None, max_length=100)
 
 class UserCreate(UserBase):
     password: str

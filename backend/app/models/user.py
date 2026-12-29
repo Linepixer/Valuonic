@@ -10,8 +10,6 @@ class User(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
     email = Column(String(255), unique=True, index=True, nullable=False)
     name = Column(String(100), nullable=True)
-    birth_date = Column(DateTime, nullable=True)
-    country = Column(String(100), nullable=True)
     hashed_password = Column(String(255), nullable=True)
     auth_provider = Column(String(50), default="local", nullable=False)
     google_id = Column(String(255), unique=True, index=True, nullable=True)

@@ -2,6 +2,7 @@ from sqlalchemy.orm import Session
 import bcrypt
 import uuid
 
+from app.core.passwords import MAX_BYTES
 from app.models.user import User
 from app.schemas.user import UserCreate
 
@@ -16,6 +17,9 @@ def verify_password(plain_password: str, hashed_password: str | None) -> bool:
     if not hashed_password:
         return False
     password_byte_enc = plain_password.encode('utf-8')
+    # bcrypt would raise an error, and no saved password can be this long.
+    if len(password_byte_enc) > MAX_BYTES:
+        return False
     hashed_password_byte_enc = hashed_password.encode('utf-8')
     return bcrypt.checkpw(password_byte_enc, hashed_password_byte_enc)
 
@@ -29,8 +33,6 @@ def create_user(db: Session, user: UserCreate) -> User:
         id=uuid.uuid4(),
         email=user.email,
         name=user.name,
-        birth_date=user.birth_date,
-        country=user.country,
         hashed_password=hashed_password,
         is_active=True
     )

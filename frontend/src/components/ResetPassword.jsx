@@ -3,6 +3,8 @@ import { Eye, EyeOff } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api';
 import es from '../locales/es.json';
+import PasswordMeter from './PasswordMeter';
+import { isAccepted, ratePassword } from '../passwordRules';
 
 export default function ResetPassword({ onLogin }) {
   const navigate = useNavigate();
@@ -17,6 +19,7 @@ export default function ResetPassword({ onLogin }) {
   const [isValidating, setIsValidating] = useState(true);
   const [token, setToken] = useState(null);
   const t = es.auth;
+  const passwordRating = ratePassword(password);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -39,6 +42,11 @@ export default function ResetPassword({ onLogin }) {
     e.preventDefault();
     setError(null);
     
+    if (!isAccepted(passwordRating)) {
+      setError('Revisá la contraseña');
+      return;
+    }
+
     if (password !== confirmPassword) {
       setError(t.passwordMismatch);
       return;
@@ -97,6 +105,8 @@ export default function ResetPassword({ onLogin }) {
                   <input 
                     type={showPassword ? 'text' : 'password'}
                     required
+                    autoComplete="new-password"
+                    aria-describedby="reset-password-hint"
                     placeholder={t.passwordPlaceholder}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -110,6 +120,7 @@ export default function ResetPassword({ onLogin }) {
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
+                <PasswordMeter id="reset-password-hint" rating={passwordRating} />
               </div>
               
               <div>
@@ -118,6 +129,7 @@ export default function ResetPassword({ onLogin }) {
                   <input 
                     type={showConfirmPassword ? 'text' : 'password'}
                     required
+                    autoComplete="new-password"
                     placeholder={t.confirmPasswordPlaceholder}
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}

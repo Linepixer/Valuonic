@@ -8,6 +8,8 @@ import { useToast } from '../context/useToast';
 import AppVersion from './AppVersion';
 import './Auth.css';
 import Logo from './Logo';
+import PasswordMeter from './PasswordMeter';
+import { isAccepted, ratePassword } from '../passwordRules';
 
 export default function Auth({ onLogin }) {
   const navigate = useNavigate();
@@ -28,18 +30,12 @@ export default function Auth({ onLogin }) {
   const [rememberMe, setRememberMe] = useState(false);
 
   const [name, setName] = useState('');
-  const [bYear, setBYear] = useState('');
-  const [bMonth, setBMonth] = useState('');
-  const [bDay, setBDay] = useState('');
-  const [country, setCountry] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [termsAccepted, setTermsAccepted] = useState(false);
 
   const t = es.auth;
 
-  const currentYear = new Date().getFullYear();
-  const years = Array.from({ length: 100 }, (_, i) => currentYear - i);
-  const days = Array.from({ length: 31 }, (_, i) => i + 1);
+  const passwordRating = ratePassword(password, { email, name });
 
   useEffect(() => {
     const isSignup = location.pathname === '/signup';
@@ -95,16 +91,12 @@ export default function Auth({ onLogin }) {
 
       if (currentEmpty.length > 0) {
         setEmptyFields(currentEmpty);
-        showToast('Completa los campos requeridos para continuar', 'error');
+        showToast('Completá los campos requeridos para continuar', 'error');
         return;
       }
     } else {
       const currentEmpty = [];
       if (!name.trim()) currentEmpty.push('name');
-      if (!bDay) currentEmpty.push('bDay');
-      if (!bMonth) currentEmpty.push('bMonth');
-      if (!bYear) currentEmpty.push('bYear');
-      if (!country) currentEmpty.push('country');
       if (!email.trim()) currentEmpty.push('email');
       if (!password.trim()) currentEmpty.push('password');
       if (!confirmPassword.trim()) currentEmpty.push('confirmPassword');
@@ -113,10 +105,16 @@ export default function Auth({ onLogin }) {
       if (currentEmpty.length > 0) {
         setEmptyFields(currentEmpty);
         if (!termsAccepted && currentEmpty.length === 1) {
-          showToast('Debes aceptar los Términos de servicio', 'error');
+          showToast('Tenés que aceptar los Términos de servicio', 'error');
         } else {
-          showToast('Completa los campos requeridos para continuar', 'error');
+          showToast('Completá los campos requeridos para continuar', 'error');
         }
+        return;
+      }
+
+      if (!isAccepted(passwordRating)) {
+        setEmptyFields(['password']);
+        showToast(`Contraseña: ${passwordRating.hint.toLowerCase()}`, 'error');
         return;
       }
 
@@ -140,18 +138,7 @@ export default function Auth({ onLogin }) {
 
         onLogin();
       } else {
-        const birthDate = (bYear && bMonth && bDay)
-          ? new Date(`${bYear}-${String(bMonth).padStart(2, '0')}-${String(bDay).padStart(2, '0')}T00:00:00Z`).toISOString()
-          : null;
-
-        const payload = {
-          email,
-          password,
-          name: name || null,
-          birth_date: birthDate,
-          country: country || null
-        };
-        await api.post('/users/', payload);
+        await api.post('/users/', { email, password, name: name || null });
         setIsLogin(true);
         showToast(t.registerSuccess, 'success');
       }
@@ -260,56 +247,22 @@ export default function Auth({ onLogin }) {
 
             <form onSubmit={handleSubmit} noValidate>
               {!isLogin && (
-                <>
-                  <div className="auth-input-group">
-                    <label className="auth-label">NOMBRE COMPLETO</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="¿Cómo te llamas?"
-                      value={name}
-                      onChange={(e) => {
-                        setName(e.target.value);
-                        if (emptyFields.includes('name')) setEmptyFields(prev => prev.filter(f => f !== 'name'));
-                      }}
-                      className={`auth-input ${emptyFields.includes('name') ? 'input-error' : ''}`}
-                    />
-                  </div>
-                  <div className="auth-input-group">
-                    <label className="auth-label">FECHA DE NACIMIENTO</label>
-                    <div className="auth-date-group">
-                      <select value={bDay} onChange={(e) => { setBDay(e.target.value); if (emptyFields.includes('bDay')) setEmptyFields(prev => prev.filter(f => f !== 'bDay')); }} required className={`auth-input ${emptyFields.includes('bDay') ? 'input-error' : ''}`}>
-                        <option value="" disabled hidden>Día</option>
-                        {days.map(d => <option key={d} value={d}>{d}</option>)}
-                      </select>
-                      <select value={bMonth} onChange={(e) => { setBMonth(e.target.value); if (emptyFields.includes('bMonth')) setEmptyFields(prev => prev.filter(f => f !== 'bMonth')); }} required className={`auth-input ${emptyFields.includes('bMonth') ? 'input-error' : ''}`}>
-                        <option value="" disabled hidden>Mes</option>
-                        {t.months.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
-                      </select>
-                      <select value={bYear} onChange={(e) => { setBYear(e.target.value); if (emptyFields.includes('bYear')) setEmptyFields(prev => prev.filter(f => f !== 'bYear')); }} required className={`auth-input ${emptyFields.includes('bYear') ? 'input-error' : ''}`}>
-                        <option value="" disabled hidden>Año</option>
-                        {years.map(y => <option key={y} value={y}>{y}</option>)}
-                      </select>
-                    </div>
-                  </div>
-                  <div className="auth-input-group">
-                    <label className="auth-label">PAÍS</label>
-                    <select
-                      value={country}
-                      onChange={(e) => {
-                        setCountry(e.target.value);
-                        if (emptyFields.includes('country')) setEmptyFields(prev => prev.filter(f => f !== 'country'));
-                      }}
-                      className={`auth-input ${emptyFields.includes('country') ? 'input-error' : ''}`}
-                      required
-                    >
-                      <option value="" disabled hidden>¿De dónde eres?</option>
-                      {Object.entries(t.countries).map(([code, countryName]) => (
-                        <option key={code} value={countryName}>{countryName}</option>
-                      ))}
-                    </select>
-                  </div>
-                </>
+                <div className="auth-input-group">
+                  <label className="auth-label">NOMBRE COMPLETO</label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={100}
+                    autoComplete="name"
+                    placeholder="¿Cómo te llamás?"
+                    value={name}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      if (emptyFields.includes('name')) setEmptyFields(prev => prev.filter(f => f !== 'name'));
+                    }}
+                    className={`auth-input ${emptyFields.includes('name') ? 'input-error' : ''}`}
+                  />
+                </div>
               )}
 
               <div className="auth-input-group">
@@ -317,7 +270,7 @@ export default function Auth({ onLogin }) {
                 <input
                   type="email"
                   required
-                  placeholder={isLogin ? "Escribe tu email" : "¿Cuál es tu email?"}
+                  placeholder={isLogin ? "Escribí tu email" : "¿Cuál es tu email?"}
                   value={email}
                   onChange={(e) => {
                     setEmail(e.target.value);
@@ -345,7 +298,9 @@ export default function Auth({ onLogin }) {
                   <input
                     type={showPassword ? 'text' : 'password'}
                     required
-                    placeholder={isLogin ? "Escribe tu contraseña" : "Escribe una contraseña"}
+                    autoComplete={isLogin ? 'current-password' : 'new-password'}
+                    aria-describedby={isLogin ? undefined : 'signup-password-hint'}
+                    placeholder={isLogin ? "Escribí tu contraseña" : "Escribí una contraseña"}
                     value={password}
                     onChange={(e) => {
                       setPassword(e.target.value);
@@ -361,6 +316,7 @@ export default function Auth({ onLogin }) {
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
+                {!isLogin && <PasswordMeter id="signup-password-hint" rating={passwordRating} />}
               </div>
 
               {isLogin && (
@@ -387,7 +343,8 @@ export default function Auth({ onLogin }) {
                       <input
                         type={showConfirmPassword ? 'text' : 'password'}
                         required
-                        placeholder="Vuelve a escribir tu contraseña"
+                        autoComplete="new-password"
+                        placeholder="Volvé a escribir tu contraseña"
                         value={confirmPassword}
                         onChange={(e) => {
                           setConfirmPassword(e.target.value);
@@ -431,7 +388,7 @@ export default function Auth({ onLogin }) {
             </form>
 
             <p className="auth-switch">
-              {isLogin ? "¿No tienes cuenta? " : "¿Ya tienes cuenta? "}
+              {isLogin ? "¿No tenés cuenta? " : "¿Ya tenés cuenta? "}
               <span onClick={() => toggleMode(!isLogin)}>
                 {isLogin ? "Registrate" : "Ingresá"}
               </span>
