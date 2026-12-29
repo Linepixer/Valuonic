@@ -16,9 +16,9 @@ def _encode(data: dict, expires_at: datetime) -> str:
 def create_token(data: dict, expires_delta: timedelta) -> str:
     return _encode(data, datetime.now(timezone.utc) + expires_delta)
 
-def create_session_token(user_id, session_id, expires_at: datetime) -> str:
+def create_session_token(user_id, session_id, expires_at: datetime, remember: bool) -> str:
     return _encode(
-        {"sub": str(user_id), "type": SESSION_TOKEN_TYPE, "sid": str(session_id)},
+        {"sub": str(user_id), "type": SESSION_TOKEN_TYPE, "sid": str(session_id), "remember": remember},
         expires_at,
     )
 

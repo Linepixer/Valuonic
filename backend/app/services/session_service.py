@@ -15,21 +15,24 @@ AUTH_COOKIE_NAME = "access_token"
 SESSION_LIFETIME = timedelta(days=30)
 # Renewing on every request would mean a DB write per call; once a day is enough for a 30-day window.
 SESSION_RENEW_AFTER = timedelta(days=1)
+# For whoever chooses not to stay signed in. The cookie already ends with the browser, but some browsers bring their
+# session cookies back when reopened, so the server also ends it.
+SHORT_SESSION_LIFETIME = timedelta(hours=24)
 
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def set_auth_cookie(response: Response, session: UserSession) -> None:
-    token = security.create_session_token(session.user_id, session.id, session.expires_at)
+def set_auth_cookie(response: Response, session: UserSession, remember: bool) -> None:
+    token = security.create_session_token(session.user_id, session.id, session.expires_at, remember)
     response.set_cookie(
         key=AUTH_COOKIE_NAME,
         value=token,
         httponly=True,
         secure=settings.COOKIE_SECURE,
         samesite="lax",
-        max_age=int(SESSION_LIFETIME.total_seconds()),
+        max_age=int(SESSION_LIFETIME.total_seconds()) if remember else None,
     )
 
 
@@ -42,7 +45,7 @@ def clear_auth_cookie(response: Response) -> None:
     )
 
 
-def start_session(db: Session, response: Response, user_id: UUID) -> None:
+def start_session(db: Session, response: Response, user_id: UUID, remember: bool = True) -> None:
     """The token only travels in the HttpOnly cookie. Returning it in the body would let any script on the page read it."""
     now = _now()
     db.query(UserSession).filter(
@@ -50,11 +53,11 @@ def start_session(db: Session, response: Response, user_id: UUID) -> None:
         or_(UserSession.expires_at <= now, UserSession.revoked_at.isnot(None)),
     ).delete(synchronize_session=False)
 
-    session = UserSession(user_id=user_id, expires_at=now + SESSION_LIFETIME)
+    session = UserSession(user_id=user_id, expires_at=now + (SESSION_LIFETIME if remember else SHORT_SESSION_LIFETIME))
     db.add(session)
     db.commit()
     db.refresh(session)
-    set_auth_cookie(response, session)
+    set_auth_cookie(response, session, remember)
 
 
 def get_active_session(db: Session, session_id: UUID, user_id: UUID) -> UserSession | None:
@@ -72,7 +75,7 @@ def renew_if_due(db: Session, response: Response, session: UserSession) -> None:
         return
     session.expires_at = now + SESSION_LIFETIME
     db.commit()
-    set_auth_cookie(response, session)
+    set_auth_cookie(response, session, remember=True)
 
 
 def revoke_session(db: Session, session_id: UUID) -> None:

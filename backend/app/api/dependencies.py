@@ -41,7 +41,9 @@ def get_current_user(
     if user is None or not user.is_active:
         raise credentials_exception
 
-    session_service.renew_if_due(db, response, session)
+    # Short sessions end when they said they would. Tokens from before this choice existed don't have the field.
+    if payload.get("remember", True):
+        session_service.renew_if_due(db, response, session)
     request.state.session_id = session.id
     return user
 

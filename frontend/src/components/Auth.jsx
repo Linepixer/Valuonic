@@ -27,7 +27,7 @@ export default function Auth({ onLogin }) {
   const [isLoading, setIsLoading] = useState(false);
   const [isResending, setIsResending] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
+  const [staySignedIn, setStaySignedIn] = useState(true);
 
   const [name, setName] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -63,7 +63,8 @@ export default function Auth({ onLogin }) {
       setIsLoading(true);
       
       try {
-        await api.post('/google', { token: tokenResponse.access_token });
+        // The sign-up screen doesn't show the choice.
+        await api.post('/google', { token: tokenResponse.access_token, remember: !isLogin || staySignedIn });
         showToast('¡Bienvenido a Valuonic!', 'success');
         onLogin();
         navigate('/');
@@ -129,6 +130,7 @@ export default function Auth({ onLogin }) {
         const formData = new URLSearchParams();
         formData.append('username', email);
         formData.append('password', password);
+        formData.append('remember', staySignedIn);
 
         await api.post('/login', formData, {
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
@@ -322,13 +324,13 @@ export default function Auth({ onLogin }) {
                   <label className="checkbox-container">
                     <input
                       type="checkbox"
-                      checked={rememberMe}
-                      onChange={(e) => setRememberMe(e.target.checked)}
+                      checked={staySignedIn}
+                      onChange={(e) => setStaySignedIn(e.target.checked)}
                     />
                     <span className="checkmark">
-                      {rememberMe && <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>}
+                      {staySignedIn && <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>}
                     </span>
-                    Recordar por 30 días
+                    Mantener la sesión abierta
                   </label>
                 </div>
               )}

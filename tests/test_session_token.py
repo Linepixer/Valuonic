@@ -61,8 +61,45 @@ class SessionTokenTest(unittest.TestCase):
                 patch.object(auth.requests, "get", return_value=info):
             self.assert_only_in_the_cookie(auth.google_auth, token_data=auth.GoogleToken(token="t"))
 
+    def sign_in(self, how, **choice):
+        response = Response()
+        if how == "password":
+            form = SimpleNamespace(username="ana@example.com", password="asado con amigos")
+            auth.login.__wrapped__(None, response, form, self.db, **choice)
+        else:
+            info = MagicMock(status_code=200)
+            info.json.return_value = {"aud": "client", "email": "ana@example.com", "sub": "1", "email_verified": "true"}
+            with patch.object(auth.settings, "GOOGLE_CLIENT_ID", "client", create=True), \
+                    patch.object(auth.requests, "get", return_value=info):
+                auth.google_auth.__wrapped__(None, auth.GoogleToken(token="t", **choice), response, self.db)
+        cookie = response.headers["set-cookie"]
+        payload = security.decode_token(cookie.split("access_token=")[1].split(";")[0])
+        lasts = datetime.fromtimestamp(payload["exp"], timezone.utc) - datetime.now(timezone.utc)
+        return "Max-Age" in cookie, round(lasts.total_seconds() / 3600), payload["remember"]
+
+    def test_staying_signed_in_is_a_choice_with_a_password_and_with_google(self):
+        for how in ("password", "google"):
+            with self.subTest(how):
+                self.assertEqual(self.sign_in(how, remember=False), (False, 24, False))
+                self.assertEqual(self.sign_in(how, remember=True), (True, 720, True))
+                self.assertEqual(self.sign_in(how), (True, 720, True))
+
+    def test_only_long_sessions_are_renewed(self):
+        def renewed(claims):
+            token = security.create_token({"sub": str(USER_ID), "type": "access", "sid": str(SESSION_ID), **claims}, timedelta(hours=1))
+            request = Request({"type": "http", "headers": [(b"cookie", f"access_token={token}".encode())]})
+            session = SimpleNamespace(id=SESSION_ID, user_id=USER_ID, expires_at=datetime.now(timezone.utc) + timedelta(hours=1))
+            response = Response()
+            with patch("app.api.dependencies.session_service.get_active_session", return_value=session):
+                get_current_user(request=request, response=response, db=self.db)
+            return "set-cookie" in response.headers
+
+        self.assertFalse(renewed({"remember": False}))
+        self.assertTrue(renewed({"remember": True}))
+        self.assertTrue(renewed({}), "sessions opened before the choice existed")
+
     def test_the_server_only_takes_it_from_the_cookie(self):
-        token = security.create_session_token(USER_ID, SESSION_ID, datetime.now(timezone.utc) + timedelta(days=30))
+        token = security.create_session_token(USER_ID, SESSION_ID, datetime.now(timezone.utc) + timedelta(days=30), True)
 
         def user_with(header, value):
             request = Request({"type": "http", "headers": [(header, value.encode())]})

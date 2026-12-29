@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Response, Request
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Form, HTTPException, status, Response, Request
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
@@ -26,7 +28,8 @@ def login(
     request: Request,
     response: Response,
     form_data: OAuth2PasswordRequestForm = Depends(),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    remember: Annotated[bool, Form()] = True
 ):
     if LoginAttempts.is_blocked(form_data.username):
         raise HTTPException(
@@ -58,7 +61,7 @@ def login(
             detail="not_verified"
         )
     
-    session_service.start_session(db, response, user.id)
+    session_service.start_session(db, response, user.id, remember)
 
     return {"message": "Sesión iniciada"}
 
@@ -223,6 +226,7 @@ GOOGLE_TIMEOUT_SECONDS = 5
 
 class GoogleToken(BaseModel):
     token: str
+    remember: bool = True
 
 def _invalid_google_token() -> HTTPException:
     return HTTPException(status_code=401, detail="Token de Google inválido")
@@ -307,6 +311,6 @@ def google_auth(
         db.commit()
         db.refresh(user)
 
-    session_service.start_session(db, response, user.id)
+    session_service.start_session(db, response, user.id, token_data.remember)
 
     return {"message": "Sesión iniciada"}
