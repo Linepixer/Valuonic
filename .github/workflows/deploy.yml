@@ -17,7 +17,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
   build-and-push:
+    # If a test fails nothing is published, and production stays on the version it has.
+    needs: tests
     runs-on: ubuntu-latest
     # Watchtower ships whatever lands on :latest, so the push itself is the deploy.
     # Required reviewers on this environment turn every merge into an explicit approval.

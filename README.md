@@ -243,13 +243,15 @@ There is nothing to configure. `.gitattributes` makes Git use LF line endings on
 | `samples/` | Demo transactions used by `seed_demo`, in the same format as the CSV import. |
 | `docker-compose.yml` | Local development stack. |
 | `docker-compose.prod.yml` | Production stack, using prebuilt images. |
-| `.github/workflows/` | Builds the Docker images and publishes them to GitHub Container Registry. |
+| `.github/workflows/` | Runs the tests, builds the Docker images and publishes them to GitHub Container Registry. |
 
 ---
 
 ## Production
 
-On every push to `main`, GitHub Actions builds the images and publishes them to GitHub Container Registry. On the server, `docker-compose.prod.yml` runs those images, and Watchtower updates them automatically.
+On every push to `main`, GitHub Actions runs the tests, builds the images and publishes them to GitHub Container Registry. On the server, `docker-compose.prod.yml` runs those images, and Watchtower updates them automatically.
+
+If a test fails, nothing is published and the server keeps the version it has. Besides the unit tests and the lint, it checks that the three images build, that the API starts on an empty database after running every migration, and that no model is missing its migration. It doesn't cover migrations that only fail with existing data, so try those on a copy of the database first.
 
 - Start from `.env.example` and change every value marked `[PROD]`. For `SECRET_KEY`, use `openssl rand -hex 32`; on Windows it is available in Git Bash.
 - **After editing the server's `.env`, recreate the API.** Watchtower recreates containers with the settings they already had and does not re-read the file.

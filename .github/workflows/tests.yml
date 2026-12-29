@@ -1,0 +1,71 @@
+name: Tests
+
+on:
+  pull_request:
+  # deploy.yml runs them before publishing anything.
+  workflow_call:
+
+permissions:
+  contents: read
+
+# Everything runs inside the images that get deployed, so an image that doesn't build is caught here too.
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Build the image
+        run: |
+          cp .env.example .env
+          docker compose build api
+
+      - name: Unit tests
+        run: docker compose run --rm --no-deps -v "$PWD/tests:/app/tests:ro" api python -W ignore -m unittest discover -s tests
+
+      # A migration that fails keeps the API from starting, which in production means the site is down.
+      - name: Migrate an empty database and start the API
+        run: |
+          docker compose up -d api
+          curl --silent --fail --output /dev/null --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8000/docs
+
+      - name: Check that the models have their migration
+        run: docker compose exec -T api alembic check
+
+      - name: Show the API logs
+        if: failure()
+        run: docker compose logs api
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Build the image
+        run: |
+          docker build --target builder --tag web-builder frontend
+          docker build frontend
+
+      - name: Lint
+        run: docker run --rm web-builder npm run lint
+
+      # One of them compares the password rules with the server's.
+      - name: Unit tests
+        run: docker run --rm -v "$PWD/backend:/backend:ro" web-builder npm test
+
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Build the image
+        run: docker build --tag valuonic-backup backup
+
+      - name: Unit tests
+        run: docker run --rm -v "$PWD/backup:/app:ro" --entrypoint python3 valuonic-backup -m unittest

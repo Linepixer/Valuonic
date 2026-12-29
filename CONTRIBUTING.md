@@ -74,7 +74,8 @@ When opening a pull request:
 
 -   Provide a clear description of the change
 -   Reference related issues if applicable
--   Ensure the code builds and runs correctly
+-   Ensure the code builds and runs correctly. The tests run on every pull
+    request, and the README explains how to run them locally
 -   Add tests if the change introduces new functionality
 
 ------------------------------------------------------------------------
