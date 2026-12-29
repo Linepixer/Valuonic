@@ -229,7 +229,7 @@ def _invalid_google_token() -> HTTPException:
     return HTTPException(status_code=401, detail="Token de Google inválido")
 
 def _fetch_google_profile(access_token: str) -> dict:
-    # Name and picture are cosmetic, so a userinfo failure must not block the login.
+    # The name is cosmetic, so a userinfo failure must not block the login.
     try:
         resp = requests.get(
             GOOGLE_USERINFO_URL,
@@ -292,10 +292,7 @@ def google_auth(
                 # belong to someone else (pre-account hijacking). Google now proves ownership: drop it.
                 user.hashed_password = None
             user.google_id = google_id
-            user.auth_provider = "google"
             user.is_verified = True
-            if not user.picture:
-                user.picture = _fetch_google_profile(token_data.token).get("picture")
             db.commit()
             db.refresh(user)
     else:
@@ -305,9 +302,7 @@ def google_auth(
             name=profile.get("name"),
             hashed_password=None,
             is_verified=True,
-            auth_provider="google",
-            google_id=google_id,
-            picture=profile.get("picture")
+            google_id=google_id
         )
         db.add(user)
         db.commit()

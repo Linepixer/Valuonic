@@ -7,7 +7,7 @@ from app.models.asset import Asset
 def _new_asset(ticker: str) -> Asset:
     spec = SUPPORTED_ASSETS[ticker]
     return Asset(
-        ticker=ticker, name=spec["name"], type=spec["type"], currency="USD", current_ratio=CEDEAR_RATIOS.get(ticker, 1),
+        ticker=ticker, name=spec["name"], type=spec["type"], current_ratio=CEDEAR_RATIOS.get(ticker, 1),
     )
 
 

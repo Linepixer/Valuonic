@@ -33,7 +33,7 @@ class HistoricalRateTest(unittest.TestCase):
         self.db = Session(engine)
         self.assets = {}
         for ticker in ("SPY", "BTC", "USD", "QQQ"):
-            asset = Asset(ticker=ticker, name=ticker, type=SUPPORTED_ASSETS[ticker]["type"], currency="USD")
+            asset = Asset(ticker=ticker, name=ticker, type=SUPPORTED_ASSETS[ticker]["type"])
             self.db.add(asset)
             self.assets[ticker] = asset
         self.db.commit()

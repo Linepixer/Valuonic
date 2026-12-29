@@ -98,7 +98,7 @@ class DollarRatesTest(unittest.TestCase):
             model.__table__.create(engine)
         with Session(engine) as db:
             for ticker, kind, usd, ars in (("SPY", "ETF", 10, 16000), ("BTC", "Criptomoneda", 50000, 85000000), ("USD", "Fiat", 1, 1650)):
-                asset = Asset(ticker=ticker, name=ticker, type=kind, currency="USD")
+                asset = Asset(ticker=ticker, name=ticker, type=kind)
                 db.add(asset)
                 db.flush()
                 for day, factor in ((1, 2), (2, 1)):

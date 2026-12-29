@@ -17,7 +17,7 @@ const Privacy = () => {
         <h2 style={{ color: '#fff', fontSize: '1.5rem', marginBottom: '1rem' }}>1. ¿Qué información recopilamos?</h2>
         <p>Para que la aplicación funcione, necesitamos recopilar ciertos datos:</p>
         <ul style={{ listStyleType: 'disc', paddingLeft: '1.5rem', marginTop: '1rem' }}>
-          <li style={{ marginBottom: '0.5rem' }}><strong style={{ color: '#fff' }}>Datos de Autenticación:</strong> Al iniciar sesión o registrarte (por ejemplo, mediante Google), recibimos información básica de tu perfil, como tu dirección de correo electrónico, nombre y foto de perfil.</li>
+          <li style={{ marginBottom: '0.5rem' }}><strong style={{ color: '#fff' }}>Datos de Autenticación:</strong> Al iniciar sesión o registrarte (por ejemplo, mediante Google), recibimos información básica de tu perfil, como tu dirección de correo electrónico y nombre.</li>
           <li style={{ marginBottom: '0.5rem' }}><strong style={{ color: '#fff' }}>Datos de Inversión (Portafolio):</strong> Recopilamos todas las transacciones que registras manualmente en la plataforma (activos, cantidades, precios de compra/venta, fechas y plataformas de origen).</li>
         </ul>
       </section>

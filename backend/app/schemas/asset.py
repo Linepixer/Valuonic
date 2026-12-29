@@ -6,7 +6,6 @@ class AssetBase(BaseModel):
     ticker: str
     name: str
     type: str
-    currency: str
     current_ratio: float | None = 1.0
 
 class AssetCreate(AssetBase):

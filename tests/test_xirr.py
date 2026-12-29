@@ -32,7 +32,7 @@ class XirrTest(unittest.TestCase):
         for model in (Asset, AssetPrice, CorporateEvent, Transaction):
             model.__table__.create(engine)
         self.db = Session(engine)
-        self.asset = Asset(ticker="XRP", name="Ripple", type="Criptomoneda", currency="USD")
+        self.asset = Asset(ticker="XRP", name="Ripple", type="Criptomoneda")
         self.db.add(self.asset)
         self.db.commit()
         for name, value in (
