@@ -26,11 +26,7 @@ export default function UserDeleteAccountConfirm({ onAccountDeleted }) {
       try {
         await api.delete(`/users/me?token=${token}`);
         setStatus('exito');
-        if (onAccountDeleted) {
-          onAccountDeleted();
-        } else {
-          localStorage.removeItem('token');
-        }
+        onAccountDeleted?.();
       } catch (err) {
         setStatus('error');
         setErrorMessage(err.response?.data?.detail || 'Hubo un error al intentar eliminar la cuenta.');

@@ -21,7 +21,7 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def set_auth_cookie(response: Response, session: UserSession) -> str:
+def set_auth_cookie(response: Response, session: UserSession) -> None:
     token = security.create_session_token(session.user_id, session.id, session.expires_at)
     response.set_cookie(
         key=AUTH_COOKIE_NAME,
@@ -31,7 +31,6 @@ def set_auth_cookie(response: Response, session: UserSession) -> str:
         samesite="lax",
         max_age=int(SESSION_LIFETIME.total_seconds()),
     )
-    return token
 
 
 def clear_auth_cookie(response: Response) -> None:
@@ -43,7 +42,8 @@ def clear_auth_cookie(response: Response) -> None:
     )
 
 
-def start_session(db: Session, response: Response, user_id: UUID) -> str:
+def start_session(db: Session, response: Response, user_id: UUID) -> None:
+    """The token only travels in the HttpOnly cookie. Returning it in the body would let any script on the page read it."""
     now = _now()
     db.query(UserSession).filter(
         UserSession.user_id == user_id,
@@ -54,7 +54,7 @@ def start_session(db: Session, response: Response, user_id: UUID) -> str:
     db.add(session)
     db.commit()
     db.refresh(session)
-    return set_auth_cookie(response, session)
+    set_auth_cookie(response, session)
 
 
 def get_active_session(db: Session, session_id: UUID, user_id: UUID) -> UserSession | None:

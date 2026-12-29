@@ -5,11 +5,7 @@ const api = axios.create({
   withCredentials: true,
 });
 
-// We no longer inject localStorage token here since it's handled automatically by HttpOnly cookies
-api.interceptors.request.use((config) => {
-  return config;
-}, (error) => {
-  return Promise.reject(error);
-});
+// The session lives only in an HttpOnly cookie. Older versions also left a copy here, where any script could read it.
+localStorage.removeItem('token');
 
 export default api;

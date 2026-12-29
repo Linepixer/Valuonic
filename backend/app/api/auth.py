@@ -42,7 +42,6 @@ def login(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Email o contraseña incorrectos",
-            headers={"WWW-Authenticate": "Bearer"},
         )
     LoginAttempts.clear(form_data.username)
         
@@ -59,9 +58,9 @@ def login(
             detail="not_verified"
         )
     
-    access_token = session_service.start_session(db, response, user.id)
+    session_service.start_session(db, response, user.id)
 
-    return {"access_token": access_token, "token_type": "bearer"}
+    return {"message": "Sesión iniciada"}
 
 @router.post("/logout")
 def logout(request: Request, response: Response, db: Session = Depends(get_db)):
@@ -116,8 +115,8 @@ def verify_email(request: Request, token: str, response: Response, db: Session =
         db.commit()
         
         # Automatically log the user in so they don't have to type their credentials again
-        access_token = session_service.start_session(db, response, user.id)
-        return {"message": "Cuenta verificada con éxito", "access_token": access_token, "token_type": "bearer"}
+        session_service.start_session(db, response, user.id)
+        return {"message": "Cuenta verificada con éxito"}
         
     except jwt.ExpiredSignatureError:
         raise HTTPException(status_code=400, detail="El link ha expirado")
@@ -210,8 +209,8 @@ def reset_password(request: Request, body: ResetPasswordRequest, response: Respo
         session_service.revoke_all_sessions(db, user.id)
 
         # Drop them straight into their dashboard
-        access_token = session_service.start_session(db, response, user.id)
-        return {"message": "Contraseña actualizada con éxito", "access_token": access_token, "token_type": "bearer"}
+        session_service.start_session(db, response, user.id)
+        return {"message": "Contraseña actualizada con éxito"}
         
     except jwt.ExpiredSignatureError:
         raise HTTPException(status_code=400, detail="El link ha expirado")
@@ -308,6 +307,6 @@ def google_auth(
         db.commit()
         db.refresh(user)
 
-    access_token = session_service.start_session(db, response, user.id)
+    session_service.start_session(db, response, user.id)
 
-    return {"access_token": access_token, "token_type": "bearer", "user_id": str(user.id)}
+    return {"message": "Sesión iniciada"}

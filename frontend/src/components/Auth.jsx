@@ -63,9 +63,7 @@ export default function Auth({ onLogin }) {
       setIsLoading(true);
       
       try {
-        const res = await api.post('/google', { token: tokenResponse.access_token });
-        localStorage.setItem('token', res.data.access_token);
-        api.defaults.headers.common['Authorization'] = `Bearer ${res.data.access_token}`;
+        await api.post('/google', { token: tokenResponse.access_token });
         showToast('¡Bienvenido a Valuonic!', 'success');
         onLogin();
         navigate('/');

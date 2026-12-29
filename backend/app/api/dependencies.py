@@ -1,7 +1,6 @@
 from uuid import UUID
 
 from fastapi import Depends, HTTPException, status, Request, Response
-from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 from jwt.exceptions import InvalidTokenError
 
@@ -10,28 +9,22 @@ from app.core import security
 from app.models.user import User
 from app.services import session_service
 
-# OAuth2 scheme defining the login endpoint for Swagger
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login", auto_error=False)
-
 def get_current_user(
     request: Request,
     response: Response,
-    token: str = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
 ):
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Tu sesión venció. Volvé a ingresar.",
-        headers={"WWW-Authenticate": "Bearer"},
     )
 
-    # Try getting token from cookie first, fallback to header
-    actual_token = request.cookies.get(session_service.AUTH_COOKIE_NAME) or token
-    if not actual_token:
+    token = request.cookies.get(session_service.AUTH_COOKIE_NAME)
+    if not token:
         raise credentials_exception
 
     try:
-        payload = security.decode_token(actual_token)
+        payload = security.decode_token(token)
         # Emailed tokens (verification, reset, deletion) share the signing key; only explicit session tokens may authenticate.
         if payload.get("type") != security.SESSION_TOKEN_TYPE:
             raise credentials_exception

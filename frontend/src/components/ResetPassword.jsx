@@ -60,15 +60,11 @@ export default function ResetPassword({ onLogin }) {
     setLoading(true);
 
     try {
-      const res = await api.post('/reset-password', { token, new_password: password });
-      
-      // Password changed successfully, log the user in automatically
-      if (res.data.access_token) {
-        localStorage.setItem('token', res.data.access_token);
-        // Clean up the URL so the token doesn't stay in the browser history
-        navigate('/', { replace: true });
-        onLogin();
-      }
+      // It also signs the user in.
+      await api.post('/reset-password', { token, new_password: password });
+      // Clean up the URL so the token doesn't stay in the browser history
+      navigate('/', { replace: true });
+      onLogin();
     } catch (err) {
       setError(err.response?.data?.detail || "Error al restablecer la contraseña");
     } finally {
