@@ -347,7 +347,7 @@ docker exec valuonic-backup backup restore 2027-03-12 --apply
 docker compose -f docker-compose.prod.yml restart api
 ```
 
-The app goes back to how it was that night, so anything added later won't be there. The replaced database is not deleted. It is renamed to `valuonic_before_<date>_<time>`, and the command prints the exact name. When you no longer need it, delete it with:
+The app goes back to how it was that night. Anything added later won't be there, and accounts deleted after that date will be back, so delete them again. The replaced database is not deleted. It is renamed to `valuonic_before_<date>_<time>`, and the command prints the exact name. When you no longer need it, delete it with:
 
 ```bash
 docker exec valuonic-db dropdb -U <POSTGRES_USER> valuonic_before_20270314_102512

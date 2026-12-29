@@ -4,7 +4,7 @@ const Terms = () => {
   return (
     <div style={{ padding: '2rem', maxWidth: '800px', margin: '0 auto', color: '#e0e3e7', lineHeight: '1.6', fontFamily: 'var(--font-sans)' }}>
       <h1 style={{ color: '#fff', marginBottom: '1.5rem', fontSize: '2rem' }}>Términos de Servicio de Valuonic</h1>
-      <p style={{ color: '#86948a', marginBottom: '2rem' }}>Última actualización: 27 de septiembre de 2026</p>
+      <p style={{ color: '#86948a', marginBottom: '2rem' }}>Última actualización: 28 de diciembre de 2026</p>
 
       <p style={{ marginBottom: '2rem' }}>
         Al acceder, registrarte o utilizar Valuonic, aceptas estar sujeto a los siguientes Términos de Servicio. Si no estás de acuerdo con estas condiciones, o si esperas un servicio ininterrumpido y con garantías, no debes utilizar esta aplicación.
@@ -23,7 +23,7 @@ const Terms = () => {
         <ul style={{ listStyleType: 'disc', paddingLeft: '1.5rem', marginTop: '1rem' }}>
           <li style={{ marginBottom: '0.5rem' }}><strong style={{ color: '#fff' }}>Cierre del Servicio:</strong> El servicio puede ser modificado, suspendido o clausurado permanentemente en cualquier momento, por cualquier motivo y sin previo aviso.</li>
           <li style={{ marginBottom: '0.5rem' }}><strong style={{ color: '#fff' }}>Pérdida de Datos:</strong> Nos reservamos el derecho de eliminar, purgar o resetear la base de datos de usuarios y transacciones en cualquier momento.</li>
-          <li style={{ marginBottom: '0.5rem' }}><strong style={{ color: '#fff' }}>Ausencia de Backups:</strong> No garantizamos la conservación, integridad ni el respaldo (backup) de la información que cargues en la plataforma. Es tu exclusiva responsabilidad mantener un registro paralelo o exportar tus datos regularmente si deseas conservarlos.</li>
+          <li style={{ marginBottom: '0.5rem' }}><strong style={{ color: '#fff' }}>Copias de Seguridad sin Garantía:</strong> Hacemos copias de seguridad, pero no garantizamos la conservación, integridad ni la recuperación de la información que cargues en la plataforma. Es tu exclusiva responsabilidad mantener un registro paralelo o exportar tus datos regularmente si deseas conservarlos.</li>
         </ul>
       </section>
 

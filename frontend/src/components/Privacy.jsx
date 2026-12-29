@@ -4,7 +4,7 @@ const Privacy = () => {
   return (
     <div style={{ padding: '2rem', maxWidth: '800px', margin: '0 auto', color: '#e0e3e7', lineHeight: '1.6', fontFamily: 'var(--font-sans)' }}>
       <h1 style={{ color: '#fff', marginBottom: '1.5rem', fontSize: '2rem' }}>Política de Privacidad de Valuonic</h1>
-      <p style={{ color: '#86948a', marginBottom: '2rem' }}>Última actualización: 27 de septiembre de 2026</p>
+      <p style={{ color: '#86948a', marginBottom: '2rem' }}>Última actualización: 28 de diciembre de 2026</p>
 
       <p style={{ marginBottom: '1rem' }}>
         En Valuonic valoramos la transparencia. Al ser un proyecto personal y experimental desarrollado con fines de aprendizaje y demostración, queremos que entiendas exactamente cómo manejamos la información que decides cargar en nuestra plataforma.
@@ -17,7 +17,7 @@ const Privacy = () => {
         <h2 style={{ color: '#fff', fontSize: '1.5rem', marginBottom: '1rem' }}>1. ¿Qué información recopilamos?</h2>
         <p>Para que la aplicación funcione, necesitamos recopilar ciertos datos:</p>
         <ul style={{ listStyleType: 'disc', paddingLeft: '1.5rem', marginTop: '1rem' }}>
-          <li style={{ marginBottom: '0.5rem' }}><strong style={{ color: '#fff' }}>Datos de Autenticación:</strong> Al iniciar sesión o registrarte (por ejemplo, mediante Google), recibimos información básica de tu perfil, como tu dirección de correo electrónico, nombre y foto de perfil.</li>
+          <li style={{ marginBottom: '0.5rem' }}><strong style={{ color: '#fff' }}>Datos de Autenticación:</strong> Al iniciar sesión o registrarte (por ejemplo, mediante Google), recibimos información básica de tu perfil, como tu dirección de correo electrónico, nombre y foto de perfil. Si te registras con correo y contraseña, también te pedimos tu fecha de nacimiento y tu país.</li>
           <li style={{ marginBottom: '0.5rem' }}><strong style={{ color: '#fff' }}>Datos de Inversión (Portafolio):</strong> Recopilamos todas las transacciones que registras manualmente en la plataforma (activos, cantidades, precios de compra/venta, fechas y plataformas de origen).</li>
         </ul>
       </section>
@@ -62,7 +62,8 @@ const Privacy = () => {
         <h2 style={{ color: '#fff', fontSize: '1.5rem', marginBottom: '1rem' }}>5. Retención y Eliminación de Datos</h2>
         <ul style={{ listStyleType: 'disc', paddingLeft: '1.5rem', marginTop: '1rem' }}>
           <li style={{ marginBottom: '1rem' }}><strong style={{ color: '#fff' }}>Eliminación voluntaria y autónoma:</strong> La aplicación cuenta con una función específica integrada que te permite eliminar tu cuenta en cualquier momento. Al utilizar esta opción, tu perfil, junto con absolutamente todos los datos de tu portafolio y registros de transacciones, serán borrados de forma inmediata de nuestra base de datos activa.</li>
-          <li style={{ marginBottom: '1rem' }}><strong style={{ color: '#fff' }}>Acción irreversible:</strong> Es tu responsabilidad utilizar esta función con precaución. Al ser un proyecto con recursos limitados y sin garantías de retención de datos, la eliminación de la cuenta es un proceso permanente e irreversible. Una vez eliminada, no existe forma técnica de recuperar tu información ni tus registros financieros.</li>
+          <li style={{ marginBottom: '1rem' }}><strong style={{ color: '#fff' }}>Copias de seguridad:</strong> Cada noche guardamos una copia cifrada de la base de datos, para poder recuperarla si el servidor falla. Si eliminas tu cuenta, tus datos pueden seguir en esas copias hasta unos tres meses, hasta que se reemplazan por otras nuevas.</li>
+          <li style={{ marginBottom: '1rem' }}><strong style={{ color: '#fff' }}>Acción irreversible:</strong> Es tu responsabilidad utilizar esta función con precaución. Al ser un proyecto con recursos limitados y sin garantías de retención de datos, la eliminación de la cuenta es un proceso permanente e irreversible. Una vez eliminada, no recuperamos cuentas ni registros a pedido, tampoco desde las copias de seguridad.</li>
           <li style={{ marginBottom: '0.5rem' }}><strong style={{ color: '#fff' }}>Eliminación administrativa:</strong> Independientemente de tu capacidad para borrar la cuenta, y como se detalla en nuestros Términos de Servicio, nos reservamos el derecho de purgar, borrar o reiniciar la base de datos en cualquier momento sin previo aviso, lo que también resultará en la eliminación total de tu información.</li>
         </ul>
       </section>
@@ -70,7 +71,7 @@ const Privacy = () => {
       <section style={{ marginBottom: '2rem' }}>
         <h2 style={{ color: '#fff', fontSize: '1.5rem', marginBottom: '1rem' }}>6. Proveedores de Terceros</h2>
         <p>
-          Utilizamos servicios de terceros para el funcionamiento de la app (por ejemplo, Google para la autenticación, y posibles proveedores de infraestructura en la nube o APIs de cotizaciones). Estos proveedores tienen sus propias políticas de privacidad que escapan a nuestro control.
+          Utilizamos servicios de terceros para el funcionamiento de la app: Google para iniciar sesión, Cloudflare para guardar las copias de seguridad, y proveedores de correo y de cotizaciones. Las copias se cifran antes de salir de nuestro servidor, así que Cloudflare no puede leerlas. Estos proveedores tienen sus propias políticas de privacidad que escapan a nuestro control.
         </p>
       </section>
 
