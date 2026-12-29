@@ -221,6 +221,14 @@ Thumbs.db
 # Datos privados locales
 private/
 
-# Backups: their keys, and the copies kept in the default folder
-backup.env
+# Settings with real keys, whatever they are called. Only the examples are published.
+*.env
+*.env.*
+!*.env.example
+
+# Copies of the database, which hold every user's data
 backups/
+*.dump
+*.gpg
+*.sql
+*.sql.gz
