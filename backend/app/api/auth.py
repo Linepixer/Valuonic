@@ -9,7 +9,7 @@ from app.database import get_db
 from app.services import user_service, session_service
 from app.core import security
 from app.core.passwords import password_problem
-from app.core.rate_limit import LoginAttempts, limiter
+from app.core.rate_limit import AccountEmails, LoginAttempts, limiter
 from app.config import settings
 from app.utils.email import send_verification_email, send_password_reset_email
 from app.models.user import User
@@ -78,6 +78,13 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db)):
     session_service.clear_auth_cookie(response)
     return {"message": "Logged out successfully"}
 
+def _count_account_email(email: str) -> None:
+    if not AccountEmails.allow(email):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Hoy ya se pidieron muchos mails. Revisá tu casilla y el spam, o probá mañana."
+        )
+
 class ResendVerificationRequest(BaseModel):
     email: str
 
@@ -91,7 +98,8 @@ def resend_verification(request: Request, body: ResendVerificationRequest, db: S
         
     if user.is_verified:
         return {"message": "Esta cuenta ya está verificada."}
-        
+
+    _count_account_email(user.email)
     token = security.create_email_verification_token(user.id)
     send_verification_email(user.email, token)
     return {"message": "Correo enviado con éxito."}
@@ -133,6 +141,8 @@ class ForgotPasswordRequest(BaseModel):
 @limiter.limit("3/minute")
 def forgot_password(request: Request, body: ForgotPasswordRequest, db: Session = Depends(get_db)):
     user = user_service.get_user_by_email(db, email=body.email)
+    # Emails without an account count too, or being blocked would tell which ones have one
+    _count_account_email(body.email)
     if not user:
         # Always return success to prevent email enumeration attacks
         return {"message": "Si la cuenta existe, se ha enviado un correo con instrucciones."}
@@ -207,6 +217,7 @@ def reset_password(request: Request, body: ResetPasswordRequest, response: Respo
         user.hashed_password = user_service.get_password_hash(body.new_password)
         db.commit()
         LoginAttempts.clear(user.email)
+        AccountEmails.clear(user.email)  # the other links stop working now
 
         # A reset usually means the old password may be compromised: sign out every device.
         session_service.revoke_all_sessions(db, user.id)

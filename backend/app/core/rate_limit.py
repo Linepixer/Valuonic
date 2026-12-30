@@ -1,6 +1,7 @@
 import threading
 import time
 
+from limits import parse
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
@@ -52,3 +53,23 @@ class LoginAttempts:
     def _key(email: str) -> str:
         # Cut to the longest valid address, so nobody can fill the memory with huge ones.
         return email.strip().lower()[:254]
+
+
+class AccountEmails:
+    """
+    Emails that anyone can ask for by knowing the address: password reset and verification. Without a limit per account
+    they could flood its inbox, and the mail provider could stop the app from sending any.
+    Someone else spending them doesn't leave the owner without a link: they went to the owner's inbox and last at least
+    as long as the wait. That only holds if every email counted was sent, so the address counts exactly as it was typed,
+    which is how accounts are looked up.
+    """
+
+    LIMIT = parse("10/day")
+
+    @classmethod
+    def allow(cls, email: str) -> bool:
+        return limiter.limiter.hit(cls.LIMIT, "account-emails", email[:254])
+
+    @classmethod
+    def clear(cls, email: str) -> None:
+        limiter.limiter.clear(cls.LIMIT, "account-emails", email[:254])
