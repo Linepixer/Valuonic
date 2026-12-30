@@ -66,7 +66,6 @@ class AccountEmailsTest(unittest.TestCase):
     def test_nobody_can_spend_them_without_sending_them(self):
         for _ in range(20):
             self.resend()  # already verified
-            self.forgot("ANA@example.com")  # not how the account is written
         self.assertEqual(self.sent, [])
         self.assertEqual((self.forgot()[0], len(self.sent)), (200, 1))
 

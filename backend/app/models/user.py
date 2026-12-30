@@ -1,7 +1,9 @@
 import uuid
 from sqlalchemy import Column, String, Boolean, DateTime
 from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import validates
 from sqlalchemy.sql import func
+from app.core.emails import normalize_email
 from app.database import Base
 
 class User(Base):
@@ -15,6 +17,10 @@ class User(Base):
     is_active = Column(Boolean, default=True)
     is_verified = Column(Boolean, default=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    @validates("email")
+    def _normalize_email(self, _key, email: str) -> str:
+        return normalize_email(email)
 
     @property
     def is_admin(self) -> bool:

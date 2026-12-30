@@ -2,6 +2,7 @@ from sqlalchemy.orm import Session
 import bcrypt
 import uuid
 
+from app.core.emails import normalize_email
 from app.core.passwords import MAX_BYTES
 from app.models.user import User
 from app.schemas.user import UserCreate
@@ -24,7 +25,7 @@ def verify_password(plain_password: str, hashed_password: str | None) -> bool:
     return bcrypt.checkpw(password_byte_enc, hashed_password_byte_enc)
 
 def get_user_by_email(db: Session, email: str) -> User | None:
-    return db.query(User).filter(User.email == email).first()
+    return db.query(User).filter(User.email == normalize_email(email)).first()
 
 def create_user(db: Session, user: UserCreate) -> User:
     hashed_password = get_password_hash(user.password)

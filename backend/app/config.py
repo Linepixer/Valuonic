@@ -3,6 +3,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from dotenv import load_dotenv
 
+from app.core.emails import normalize_email
+
 # Pull in environment variables from the root .env file
 load_dotenv(dotenv_path="../.env")
 
@@ -31,7 +33,7 @@ class Settings:
     @property
     def ADMIN_EMAILS(self) -> list[str]:
         emails = os.getenv("ADMIN_EMAILS", "")
-        return [e.strip() for e in emails.split(",") if e.strip()]
+        return [normalize_email(e) for e in emails.split(",") if e.strip()]
 
 settings = Settings()
 

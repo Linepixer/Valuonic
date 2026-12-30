@@ -288,7 +288,7 @@ def google_auth(
     if not email or not google_id or str(token_info.get("email_verified")).lower() != "true":
         raise _invalid_google_token()
 
-    user = db.query(User).filter(User.email == email).first()
+    user = user_service.get_user_by_email(db, email=email)
 
     if user:
         if not user.is_active:

@@ -22,7 +22,7 @@ router = APIRouter(
 @limiter.limit("20/minute")
 def create_user(request: Request, user: UserCreate, db: Session = Depends(get_db)):
     # Verificamos si el email ya existe para evitar errores en la DB
-    db_user = db.query(User).filter(User.email == user.email).first()
+    db_user = user_service.get_user_by_email(db, email=user.email)
     if db_user:
         raise HTTPException(
             status_code=400, 
