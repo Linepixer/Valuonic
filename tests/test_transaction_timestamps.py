@@ -23,6 +23,7 @@ def transaction(timestamp):
         quantity=Decimal(1),
         price_per_unit=Decimal(1),
         total_value=Decimal(1),
+        operated_currency="USD",
     )
 
 

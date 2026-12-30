@@ -1,6 +1,6 @@
 import calendar
 import logging
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from typing import Dict, Iterable, List, Optional, Tuple
@@ -30,6 +30,8 @@ logger = logging.getLogger(__name__)
 PERIODS = ("1S", "1M", "3M", "6M", "1A", "MAX")
 _PERIOD_MONTHS = {"1M": 1, "3M": 3, "6M": 6, "1A": 12}
 STABLECOINS = {"USD", "USDT", "USDC", "DAI"}
+# Selling everything often leaves a few cents under zero, from fees and roundings nobody records.
+OVERSOLD_TOLERANCE = 0.001
 
 def _calculate_xirr(cash_flows: List[tuple]) -> float:
     """
@@ -146,6 +148,72 @@ def _split_ratio_after(t: Transaction, splits: Iterable[CorporateEvent]) -> floa
         if stored_date(split.timestamp) > tx_day:
             ratio *= float(split.ratio)
     return ratio
+
+
+def _is_outgoing(t: Transaction) -> bool:
+    return t.type.strip().lower() in ("venta", "fee de red")
+
+
+def _running_balances(transactions: Iterable[Transaction], splits: List[CorporateEvent]) -> Iterable[Tuple[datetime, float]]:
+    """Balance of one asset after each of its transactions, in today's units."""
+    balance = 0.0
+    # Imported operations without a time share the same one, so what came in that moment goes first.
+    for t in sorted(transactions, key=lambda t: (t.timestamp, _is_outgoing(t))):
+        balance += (-1 if _is_outgoing(t) else 1) * float(t.quantity) * _split_ratio_after(t, splits)
+        # Stored with 8 decimals: anything smaller is float noise, and would read as selling too much.
+        balance = round(balance, 8)
+        yield t.timestamp, balance
+
+
+def _splits_of(db: Session, asset_id: UUID) -> List[CorporateEvent]:
+    return db.query(CorporateEvent).filter(
+        CorporateEvent.asset_id == asset_id, CorporateEvent.type.in_(HOLDINGS_MULTIPLIER_TYPES)
+    ).all()
+
+
+def available_quantity(db: Session, user_id: UUID, ticker: str, at: datetime) -> float:
+    """
+    Units that can go out at that moment without the balance ever turning negative. What was sold later counts too:
+    those units are already taken, even if they were still there that day.
+    """
+    asset = db.query(Asset).filter(Asset.ticker == ticker).first()
+    if not asset:
+        return 0.0
+    transactions = db.query(Transaction).filter(
+        Transaction.user_id == user_id, Transaction.asset_id == asset.id
+    ).all()
+    splits = _splits_of(db, asset.id)
+
+    held, later = 0.0, []
+    for timestamp, balance in _running_balances(transactions, splits):
+        if timestamp <= at:
+            held = balance
+        else:
+            later.append(balance)
+
+    # Back to the units of that day, the ones the form is filled in with.
+    ratio = _split_ratio_after(Transaction(timestamp=at), splits)
+    return round(max(min([held, *later]), 0.0) / ratio, 8)
+
+
+def _went_under_zero(balances: Iterable[float]) -> bool:
+    highest = 0.0
+    for balance in balances:
+        highest = max(highest, balance)
+        if balance < -highest * OVERSOLD_TOLERANCE:
+            return True
+    return False
+
+
+def oversold_tickers(db: Session, user_id: UUID) -> List[str]:
+    """Assets with more units out than in at some point, usually because a purchase is missing."""
+    by_asset = defaultdict(list)
+    for t in db.query(Transaction).filter(Transaction.user_id == user_id):
+        by_asset[t.asset_id].append(t)
+    return sorted(
+        transactions[0].asset.ticker for asset_id, transactions in by_asset.items()
+        if _went_under_zero(balance for _, balance in _running_balances(transactions, _splits_of(db, asset_id)))
+    )
 
 
 def _iter_daily_positions(transactions: Iterable[Transaction], prices: Iterable[AssetPrice],

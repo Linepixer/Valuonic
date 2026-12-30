@@ -465,6 +465,12 @@ input:focus, select:focus, textarea:focus {
 .password-meter.good { color: var(--profit); }
 .password-meter .filled { background: currentColor; }
 
+/* Transaction form: what is about to be saved */
+.transaction-summary, .transaction-warning, .transaction-error { margin: 0 0 0.75rem; font-size: 0.9rem; line-height: 1.45; overflow-wrap: anywhere; }
+.transaction-warning { display: flex; gap: 0.5rem; color: #F59E0B; }
+.transaction-warning svg { flex-shrink: 0; margin-top: 0.15rem; }
+.transaction-error { padding: 0.75rem; background: rgba(239, 68, 68, 0.1); border: 1px solid var(--loss); border-radius: 4px; color: var(--loss); }
+
 /* Tooltip */
 .tooltip-container {
   position: relative;

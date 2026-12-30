@@ -9,11 +9,18 @@ from app.database import get_db
 from app.api.dependencies import get_current_user
 from app.models.user import User
 from app.models.transaction import Transaction
-from app.schemas.transaction import ExchangeRateResponse, TransactionCreate, TransactionResponse
+from app.schemas.transaction import (
+    AvailableQuantityResponse,
+    ExchangeRateResponse,
+    OperationTime,
+    TransactionCreate,
+    TransactionResponse,
+)
 from app.core.asset_catalog import SUPPORTED_ASSETS, normalize_ticker
 from app.core.rate_limit import limiter
 from app.services.catalog_service import get_or_create_catalog_asset
-from app.services.transaction_service import bulk_create_transactions, suggested_exchange_rate
+from app.services.portfolio_service import available_quantity, oversold_tickers
+from app.services.transaction_service import bulk_create_transactions, new_transaction, suggested_exchange_rate
 
 router = APIRouter(
     prefix="/transactions",
@@ -40,20 +47,7 @@ def create_transaction(
     _reject_unsupported({ticker})
     asset = get_or_create_catalog_asset(db, ticker)
 
-    db_tx = Transaction(
-        user_id=current_user.id,
-        asset_id=asset.id,
-        type=tx_in.type,
-        quantity=tx_in.quantity,
-        price_per_unit=tx_in.price_per_unit,
-        total_value=tx_in.total_value,
-        operated_currency=tx_in.operated_currency,
-        exchange_rate=tx_in.exchange_rate,
-        platform=tx_in.platform
-    )
-    if tx_in.timestamp:
-        db_tx.timestamp = tx_in.timestamp
-
+    db_tx = new_transaction(db, current_user.id, asset, tx_in)
     db.add(db_tx)
     db.commit()
     db.refresh(db_tx)
@@ -68,14 +62,18 @@ def create_transaction(
 @limiter.limit("10/minute")
 def create_bulk_transactions(
     request: Request,
-    txs_in: Annotated[List[TransactionCreate], Body(max_length=MAX_BULK_TRANSACTIONS)],
+    txs_in: Annotated[List[TransactionCreate], Body(min_length=1, max_length=MAX_BULK_TRANSACTIONS)],
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     # Validate the whole file first so a bad row can't leave a half-imported history behind.
     _reject_unsupported({normalize_ticker(tx.ticker) for tx in txs_in})
     created_count = bulk_create_transactions(db, current_user.id, txs_in)
-    return {"message": "Transacciones importadas exitosamente", "count": created_count}
+    return {
+        "message": "Transacciones importadas exitosamente",
+        "count": created_count,
+        "oversold": oversold_tickers(db, current_user.id),
+    }
 
 @router.get("/", response_model=list[TransactionResponse])
 def get_transactions(
@@ -100,6 +98,18 @@ def get_exchange_rate(ticker: str, day: date, db: Session = Depends(get_db)):
     _reject_unsupported({ticker})
     rate = suggested_exchange_rate(db, ticker, day)
     return {"rate": round(float(rate), 2) if rate is not None else None}
+
+@router.get("/available", response_model=AvailableQuantityResponse)
+def get_available_quantity(
+    ticker: str,
+    at: OperationTime,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """How much of that asset could be sold at that moment; the form warns when a sale goes over it."""
+    ticker = normalize_ticker(ticker)
+    _reject_unsupported({ticker})
+    return {"quantity": available_quantity(db, current_user.id, ticker, at)}
 
 @router.delete("/all", status_code=status.HTTP_204_NO_CONTENT)
 def delete_all_transactions(

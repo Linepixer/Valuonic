@@ -1,6 +1,10 @@
+import { plainNumber } from './transactionRules.js';
+
 const HEADERS = ['Fecha', 'Activo', 'Tipo', 'Cantidad', 'Precio unitario', 'Divisa operada', 'Plataforma'];
 
 const pad = (value) => String(value).padStart(2, '0');
+
+const quoted = (text) => (/[",;\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text);
 
 // Same columns and formats the import reads, so an exported file imports back unchanged. That is why amounts stay in the
 // currency of each operation, whatever currency the screen is showing.
@@ -17,7 +21,7 @@ export const transactionsToCsv = (transactions) => {
 
     return [
       `${day} ${pad(date.getHours())}:${pad(date.getMinutes())}`,
-      tx.ticker, tx.type, quantity, price, tx.operated_currency || 'USD', tx.platform || '',
+      tx.ticker, tx.type, plainNumber(quantity), plainNumber(price), tx.operated_currency || 'USD', quoted(tx.platform || ''),
     ].join(',');
   });
 

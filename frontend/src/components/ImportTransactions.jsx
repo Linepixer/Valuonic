@@ -1,7 +1,12 @@
 import { useState, useRef } from 'react';
-import { Upload, FileSpreadsheet, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Upload, FileSpreadsheet, AlertCircle, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import api from '../api';
 import Reveal from './Reveal';
+import { decodeCsv, parseTransactionsCsv } from '../transactionsImport';
+
+const MAX_PROBLEMS_SHOWN = 5;
+
+const formatNumber = (value) => value.toLocaleString('es-AR', { maximumFractionDigits: 8 });
 
 const formatDate = (dateString) => {
   const d = new Date(dateString);
@@ -14,32 +19,31 @@ const formatDate = (dateString) => {
 export default function ImportTransactions({ onImportSuccess, onCancel, onDataChanged, assets = [] }) {
   const [file, setFile] = useState(null);
   const [previewData, setPreviewData] = useState([]);
-  const [error, setError] = useState('');
+  const [problems, setProblems] = useState([]);
   const [loading, setLoading] = useState(false);
   const [importedCount, setImportedCount] = useState(null);
+  const [oversold, setOversold] = useState([]);
   const fileInputRef = useRef(null);
 
-  const EXPECTED_HEADERS = [
-    "Fecha",
-    "Activo",
-    "Tipo",
-    "Cantidad",
-    "Precio unitario",
-    "Divisa operada",
-    "Plataforma"
-  ];
-
-  const handleFileChange = (e) => {
-    const selectedFile = e.target.files[0];
-    if (selectedFile) {
-      if (selectedFile.type !== 'text/csv' && !selectedFile.name.endsWith('.csv')) {
-        setError('Por favor, selecciona un archivo CSV válido.');
-        return;
-      }
+  const readFile = async (selectedFile) => {
+    if (!selectedFile) return;
+    if (!/\.csv$/i.test(selectedFile.name)) {
+      setProblems(['Elegí un archivo CSV. Si lo tenés en Excel, guardalo con "Guardar como" y el tipo CSV.']);
+      return;
+    }
+    try {
+      const text = decodeCsv(await selectedFile.arrayBuffer());
+      const result = parseTransactionsCsv(text, { tickers: assets.map(asset => asset.ticker.toUpperCase()) });
+      setPreviewData(result.transactions);
+      setProblems(result.problems);
       setFile(selectedFile);
-      parseCSV(selectedFile);
+    } catch (err) {
+      console.error('Error reading the file:', err);
+      setProblems(['No se pudo leer el archivo.']);
     }
   };
+
+  const handleFileChange = (e) => readFile(e.target.files[0]);
 
   const handleDragOver = (e) => {
     e.preventDefault();
@@ -47,169 +51,19 @@ export default function ImportTransactions({ onImportSuccess, onCancel, onDataCh
 
   const handleDrop = (e) => {
     e.preventDefault();
-    const droppedFile = e.dataTransfer.files[0];
-    if (droppedFile) {
-      if (droppedFile.type !== 'text/csv' && !droppedFile.name.endsWith('.csv')) {
-        setError('Por favor, selecciona un archivo CSV válido.');
-        return;
-      }
-      setFile(droppedFile);
-      parseCSV(droppedFile);
-    }
-  };
-
-  const parseCSV = (file) => {
-    setError('');
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const text = e.target.result;
-      const lines = text.split(/\r?\n/).filter(line => line.trim() !== '');
-
-      if (lines.length < 2) {
-        setError('El archivo está vacío o no contiene datos suficientes.');
-        return;
-      }
-
-      const headers = lines[0].split(',').map(h => h.trim());
-
-      const missingHeaders = EXPECTED_HEADERS.filter(h => !headers.includes(h));
-      if (missingHeaders.length > 0) {
-        setError(`Formato inválido. Faltan las siguientes columnas: ${missingHeaders.join(', ')}. Asegúrate de usar la plantilla.`);
-        return;
-      }
-
-      const parsedData = [];
-
-      for (let i = 1; i < lines.length; i++) {
-        const values = lines[i].split(',');
-
-        if (values.length < EXPECTED_HEADERS.length) continue;
-
-        const getValue = (headerName) => {
-          const idx = headers.indexOf(headerName);
-          return idx !== -1 ? values[idx].trim() : '';
-        };
-
-        const fechaRaw = getValue("Fecha");
-        const qtyRaw = parseFloat(getValue("Cantidad"));
-        const priceRaw = parseFloat(getValue("Precio unitario"));
-
-        if (!fechaRaw) {
-          setError(`Falta la fecha en la fila ${i + 1}.`);
-          return;
-        }
-        if (isNaN(qtyRaw) || isNaN(priceRaw) || qtyRaw < 0 || priceRaw < 0) {
-          setError(`Cantidad o precio inválido en la fila ${i + 1}. Deben ser valores numéricos positivos.`);
-          return;
-        }
-
-        if (qtyRaw === 0 && priceRaw === 0) {
-          setError(`La cantidad y el precio no pueden ser 0 en la fila ${i + 1}.`);
-          return;
-        }
-
-        if (qtyRaw * priceRaw > 999999999999999) {
-          setError(`El valor total operado en la fila ${i + 1} excede el máximo permitido por el sistema.`);
-          return;
-        }
-
-        const tickerRaw = getValue("Activo").toUpperCase();
-
-        const tipoRaw = getValue("Tipo").trim().toLowerCase();
-        if (!tickerRaw || !tipoRaw || !getValue("Divisa operada")) {
-          setError(`Faltan campos obligatorios (Activo, Tipo o Divisa) en la fila ${i + 1}.`);
-          return;
-        }
-
-        const typeNormalized = tipoRaw.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ");
-        let finalType = "";
-        if (typeNormalized === "compra") {
-          finalType = "Compra";
-        } else if (typeNormalized === "venta") {
-          finalType = "Venta";
-        } else if (typeNormalized === "intereses" || typeNormalized === "interes") {
-          finalType = "Intereses";
-        } else if (typeNormalized === "fee de red") {
-          finalType = "Fee de Red";
-        } else {
-          setError(`Tipo de operación inválido en la fila ${i + 1} ("${getValue("Tipo")}"). Debe ser Compra, Venta, Intereses o Fee de Red.`);
-          return;
-        }
-
-        const supportedTickers = assets.map(a => a.ticker.toUpperCase());
-        if (supportedTickers.length > 0 && !supportedTickers.includes(tickerRaw)) {
-          setError(`El activo "${tickerRaw}" en la fila ${i + 1} no es un activo soportado. Activos registrados: ${supportedTickers.join(', ')}`);
-          return;
-        }
-
-        let timestamp = null;
-        const [datePart, timePart] = fechaRaw.trim().split(' ');
-
-        if (!datePart || !datePart.includes('/')) {
-          setError(`Formato de fecha inválido en la fila ${i + 1} ("${fechaRaw}"). Usa DD/MM/YYYY HH:MM`);
-          return;
-        }
-
-        const [day, month, year] = datePart.split('/');
-        if (!day || !month || !year || year.length !== 4) {
-          setError(`Formato de fecha inválido en la fila ${i + 1} ("${fechaRaw}"). Usa DD/MM/YYYY HH:MM`);
-          return;
-        }
-
-        const [hours = '', minutes = ''] = (timePart || '12:00').split(':');
-        // No time zone on purpose: the API reads it in Argentina's time, the one brokers export in.
-        timestamp = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}T${hours.padStart(2, '0')}:${minutes.padStart(2, '0')}:00`;
-
-        const dateObj = new Date(timestamp);
-        const isRealDate = !isNaN(dateObj.getTime())
-          && dateObj.getFullYear() === Number(year)
-          && dateObj.getMonth() + 1 === Number(month)
-          && dateObj.getDate() === Number(day);
-        if (!isRealDate) {
-          setError(`Fecha u hora inválida en la fila ${i + 1} ("${fechaRaw}"). Verifica que los valores sean correctos.`);
-          return;
-        }
-
-        const isCashInterest = finalType === "Intereses" && qtyRaw === 0;
-
-        parsedData.push({
-          timestamp: timestamp,
-          ticker: tickerRaw,
-          type: finalType,
-          quantity: qtyRaw,
-          price_per_unit: isCashInterest ? 0 : priceRaw,
-          total_value: isCashInterest ? priceRaw : qtyRaw * priceRaw,
-          operated_currency: getValue("Divisa operada"),
-          exchange_rate: null, // Will be resolved by the backend
-          platform: getValue("Plataforma") || null,
-          asset_type: "Stock"
-        });
-      }
-
-      if (parsedData.length === 0) {
-        setError("No se encontraron transacciones válidas en el archivo.");
-      } else {
-        parsedData.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-        setPreviewData(parsedData);
-      }
-    };
-
-    reader.onerror = () => {
-      setError('Hubo un error al leer el archivo.');
-    };
-
-    reader.readAsText(file);
+    readFile(e.dataTransfer.files[0]);
   };
 
   const submitImport = async () => {
     setLoading(true);
     try {
-      await api.post('/transactions/bulk', previewData);
+      const res = await api.post('/transactions/bulk', previewData);
       setImportedCount(previewData.length);
+      setOversold(res.data.oversold);
       if (onDataChanged) onDataChanged();
     } catch (err) {
       console.error("Error bulk importing:", err);
-      setError(err.response?.data?.detail || "Error al importar transacciones. Verifica el formato.");
+      setProblems([err.response?.data?.detail || 'Error al importar las transacciones. Probá de nuevo.']);
       setLoading(false);
     }
   };
@@ -217,7 +71,7 @@ export default function ImportTransactions({ onImportSuccess, onCancel, onDataCh
   const resetState = () => {
     setFile(null);
     setPreviewData([]);
-    setError('');
+    setProblems([]);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -233,6 +87,12 @@ export default function ImportTransactions({ onImportSuccess, onCancel, onDataCh
         <p style={{ color: 'var(--text-muted)', marginBottom: '2.5rem', fontSize: '1.1rem' }}>
           Se importaron correctamente {importedCount} transacciones a tu portafolio.
         </p>
+        {oversold.length > 0 && (
+          <p className="transaction-warning" style={{ maxWidth: '520px', textAlign: 'left', marginBottom: '2rem' }}>
+            <AlertTriangle size={16} />
+            <span>En algún momento vendiste o descontaste más de lo que tenías de {oversold.join(', ')}. Fijate si te falta cargar alguna compra.</span>
+          </p>
+        )}
         <button
           className="btn-primary"
           onClick={() => onImportSuccess(importedCount)}
@@ -244,6 +104,19 @@ export default function ImportTransactions({ onImportSuccess, onCancel, onDataCh
     );
   }
 
+  const problemsBox = problems.length > 0 && (
+    <div role="alert" style={{ padding: '1rem', background: 'rgba(239, 68, 68, 0.1)', color: 'var(--loss)', borderRadius: '6px', display: 'flex', alignItems: 'flex-start', gap: '10px', overflowWrap: 'anywhere' }}>
+      <AlertCircle size={20} style={{ flexShrink: 0 }} />
+      <div>
+        {problems.slice(0, MAX_PROBLEMS_SHOWN).map(problem => <div key={problem}>{problem}</div>)}
+        {problems.length > MAX_PROBLEMS_SHOWN && <div>Y {problems.length - MAX_PROBLEMS_SHOWN} más.</div>}
+        {file && <div style={{ marginTop: '0.5rem' }}>No se importó nada. Corregí el archivo y volvé a elegirlo.</div>}
+      </div>
+    </div>
+  );
+  // Newest first on screen, but sent as they come in the file, so a row the API rejects can be found there.
+  const preview = [...previewData].sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+
   return (
     <Reveal className="card">
       <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '1.5rem' }}>
@@ -253,6 +126,7 @@ export default function ImportTransactions({ onImportSuccess, onCancel, onDataCh
 
       {!file ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+          {problemsBox}
           {/* Instructions */}
           <div style={{ background: 'var(--bg-main)', padding: '2rem', borderRadius: '12px', border: '1px solid var(--border)' }}>
             <div className="responsive-flex" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.5rem' }}>
@@ -304,13 +178,13 @@ export default function ImportTransactions({ onImportSuccess, onCancel, onDataCh
                   {
                     name: "Cantidad",
                     desc: "Cantidad de unidades operadas.",
-                    format: "Solo números. Utilizar punto (.) como separador decimal.",
+                    format: "Solo números. Punto (.) para los decimales, o coma si el archivo está separado por punto y coma.",
                     badges: ["10", "0.05", "150.5"]
                   },
                   {
                     name: "Precio unitario",
                     desc: "Precio por unidad del activo.",
-                    format: "Solo números. Utilizar punto (.) como separador decimal.",
+                    format: "Solo números. Punto (.) para los decimales, o coma si el archivo está separado por punto y coma.",
                     badges: ["62000.50", "4500"]
                   },
                   {
@@ -398,19 +272,14 @@ export default function ImportTransactions({ onImportSuccess, onCancel, onDataCh
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <FileSpreadsheet color="var(--accent)" />
               <span className="font-semibold">{file.name}</span>
-              <span className="badge" style={{ marginLeft: '10px' }}>{previewData.length} operaciones identificadas</span>
+              {problems.length === 0 && <span className="badge" style={{ marginLeft: '10px' }}>{previewData.length} operaciones identificadas</span>}
             </div>
             <button className="btn-secondary" onClick={resetState}>Cambiar archivo</button>
           </div>
 
-          {error && (
-            <div style={{ padding: '1rem', background: 'rgba(239, 68, 68, 0.1)', color: 'var(--loss)', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <AlertCircle size={20} />
-              {error}
-            </div>
-          )}
+          {problemsBox}
 
-          {!error && previewData.length > 0 && (
+          {problems.length === 0 && previewData.length > 0 && (
             <>
               <h3 style={{ marginBottom: '0.5rem' }}>Vista previa</h3>
               <div className="table-container" style={{ maxHeight: '400px', overflowY: 'auto', overflowX: 'auto' }}>
@@ -427,16 +296,16 @@ export default function ImportTransactions({ onImportSuccess, onCancel, onDataCh
                     </tr>
                   </thead>
                   <tbody>
-                    {previewData.map((row, idx) => (
+                    {preview.map((row, idx) => (
                       <tr key={idx}>
                         <td data-label="Fecha y hora" className="text-muted">{formatDate(row.timestamp)}</td>
                         <td data-label="Activo" className="font-semibold">{row.ticker}</td>
                         <td data-label="Tipo" style={{ whiteSpace: 'nowrap' }}>{row.type}</td>
                         <td data-label="Cantidad" className="text-right">
-                          {row.type === 'Intereses' && row.quantity === 0 ? '-' : row.quantity}
+                          {row.quantity === 0 ? '-' : formatNumber(row.quantity)}
                         </td>
                         <td data-label="Precio Un." className="text-right">
-                          {row.type === 'Intereses' && row.quantity === 0 ? row.total_value : row.price_per_unit}
+                          {formatNumber(row.quantity === 0 ? row.total_value : row.price_per_unit)}
                         </td>
                         <td data-label="Moneda">{row.operated_currency}</td>
                         <td data-label="Plataforma" className="text-muted">{row.platform || '-'}</td>

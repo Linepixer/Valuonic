@@ -65,33 +65,31 @@ def suggested_exchange_rate(db: Session, ticker: str, day: date) -> Optional[Dec
     return resolve_historical_rate(db, ticker, datetime.combine(day, time(12), tzinfo=APP_TZ))
 
 
+def new_transaction(db: Session, user_id: UUID, asset: Asset, tx_in: TransactionCreate) -> Transaction:
+    timestamp = tx_in.timestamp or datetime.now(timezone.utc)
+    return Transaction(
+        user_id=user_id,
+        asset_id=asset.id,
+        timestamp=timestamp,
+        type=tx_in.type,
+        quantity=tx_in.quantity,
+        price_per_unit=tx_in.price_per_unit,
+        total_value=tx_in.total_value,
+        operated_currency=tx_in.operated_currency,
+        exchange_rate=tx_in.exchange_rate or resolve_historical_rate(db, asset.ticker, timestamp),
+        platform=tx_in.platform,
+    )
+
+
 def bulk_create_transactions(db: Session, user_id: UUID, txs_in: Iterable[TransactionCreate]) -> int:
     """Creates the transactions in one commit; callers must have checked the tickers against the catalog."""
-    asset_ids = {}
+    assets = {}
     created = 0
     for tx_in in txs_in:
         ticker = normalize_ticker(tx_in.ticker)
-        if ticker not in asset_ids:
-            asset_ids[ticker] = get_or_create_catalog_asset(db, ticker).id
-
-        exchange_rate = tx_in.exchange_rate
-        if not exchange_rate and tx_in.timestamp:
-            exchange_rate = resolve_historical_rate(db, ticker, tx_in.timestamp)
-
-        db_tx = Transaction(
-            user_id=user_id,
-            asset_id=asset_ids[ticker],
-            type=tx_in.type,
-            quantity=tx_in.quantity,
-            price_per_unit=tx_in.price_per_unit,
-            total_value=tx_in.total_value,
-            operated_currency=tx_in.operated_currency,
-            exchange_rate=exchange_rate,
-            platform=tx_in.platform,
-        )
-        if tx_in.timestamp:
-            db_tx.timestamp = tx_in.timestamp
-        db.add(db_tx)
+        if ticker not in assets:
+            assets[ticker] = get_or_create_catalog_asset(db, ticker)
+        db.add(new_transaction(db, user_id, assets[ticker], tx_in))
         created += 1
 
     db.commit()
