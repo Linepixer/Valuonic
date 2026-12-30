@@ -43,7 +43,7 @@ export default function ForgotPassword({ onSwitchToLogin }) {
           </div>
         </div>
 
-        {error && <div style={{ padding: '0.75rem', background: 'rgba(239, 68, 68, 0.1)', border: '1px solid var(--loss)', borderRadius: '4px', color: 'var(--loss)' }}>{error}</div>}
+        {error && <div style={{ marginBottom: '1.5rem', padding: '0.75rem', background: 'rgba(239, 68, 68, 0.1)', border: '1px solid var(--loss)', borderRadius: '4px', color: 'var(--loss)' }}>{error}</div>}
         {success && <div style={{ padding: '0.75rem', background: 'rgba(16, 185, 129, 0.1)', border: '1px solid var(--profit)', borderRadius: '4px', color: 'var(--profit)' }}>{t.emailSent}</div>}
 
         {!success && (

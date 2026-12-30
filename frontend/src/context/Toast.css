@@ -14,9 +14,7 @@
 
 .toast {
   pointer-events: auto;
-  background: rgba(14, 19, 24, 0.85);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: #0e1318;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 14px;
   padding: 1rem 1.25rem;
@@ -51,7 +49,7 @@
 
 .toast-error {
   border-color: rgba(239, 68, 68, 0.3);
-  background: linear-gradient(135deg, rgba(239, 68, 68, 0.05) 0%, rgba(14, 19, 24, 0.85) 100%);
+  background-image: linear-gradient(135deg, rgba(239, 68, 68, 0.05), transparent);
 }
 .toast-error .toast-icon {
   color: #ef4444;
@@ -60,7 +58,7 @@
 
 .toast-success {
   border-color: rgba(16, 185, 129, 0.3);
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.05) 0%, rgba(14, 19, 24, 0.85) 100%);
+  background-image: linear-gradient(135deg, rgba(16, 185, 129, 0.05), transparent);
 }
 .toast-success .toast-icon {
   color: #10B981;
@@ -69,7 +67,7 @@
 
 .toast-info {
   border-color: rgba(59, 130, 246, 0.3);
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.05) 0%, rgba(14, 19, 24, 0.85) 100%);
+  background-image: linear-gradient(135deg, rgba(59, 130, 246, 0.05), transparent);
 }
 .toast-info .toast-icon {
   color: #3b82f6;
