@@ -2,6 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Form, HTTPException, status, Response, Request
 from fastapi.security import OAuth2PasswordRequestForm
+from slowapi.util import get_remote_address
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -31,17 +32,16 @@ def login(
     db: Session = Depends(get_db),
     remember: Annotated[bool, Form()] = True
 ):
-    if LoginAttempts.is_blocked(form_data.username):
+    user = user_service.get_user_by_email(db, email=form_data.username)
+
+    if not LoginAttempts.allow(form_data.username, get_remote_address(request)):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Demasiados intentos fallidos. Esperá 15 minutos o recuperá tu contraseña."
         )
 
-    user = user_service.get_user_by_email(db, email=form_data.username)
-    
     # Generic error message to prevent email enumeration
     if not user or not user_service.verify_password(form_data.password, user.hashed_password):
-        LoginAttempts.record_failure(form_data.username)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Email o contraseña incorrectos",

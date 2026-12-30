@@ -8,6 +8,7 @@ os.environ.setdefault("FRONTEND_URL", "http://localhost:3000")
 
 from fastapi.exceptions import RequestValidationError  # noqa: E402
 from pydantic import ValidationError  # noqa: E402
+from slowapi.errors import RateLimitExceeded  # noqa: E402
 
 from app.core.errors import validation_error_handler  # noqa: E402
 from app.main import app  # noqa: E402
@@ -38,6 +39,11 @@ class ValidationErrorTest(unittest.TestCase):
     def test_any_other_field(self):
         status, body = rejected(email="prueba@example.com")
         self.assertEqual((status, body["detail"]), (422, "Hay datos inválidos. Revisalos y probá de nuevo."))
+
+    def test_too_many_requests(self):
+        response = asyncio.run(app.exception_handlers[RateLimitExceeded](None, None))
+        self.assertEqual(response.status_code, 429)
+        self.assertIn("Esperá un minuto", json.loads(response.body)["detail"])
 
 
 if __name__ == "__main__":

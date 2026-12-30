@@ -17,6 +17,7 @@ from app.api.dependencies import get_current_user  # noqa: E402
 from app.core import security  # noqa: E402
 
 USER_ID, SESSION_ID = uuid.uuid4(), uuid.uuid4()
+REQUEST = Request({"type": "http", "client": ("198.51.100.1", 50000), "headers": []})
 
 
 class SessionTokenTest(unittest.TestCase):
@@ -33,7 +34,7 @@ class SessionTokenTest(unittest.TestCase):
 
     def assert_only_in_the_cookie(self, endpoint, *args, **kwargs):
         response = Response()
-        body = endpoint.__wrapped__(None, *args, response=response, db=self.db, **kwargs)
+        body = endpoint.__wrapped__(REQUEST, *args, response=response, db=self.db, **kwargs)
         cookie = response.headers["set-cookie"]
         self.assertIn("HttpOnly", cookie)
         token = cookie.split("access_token=")[1].split(";")[0]
@@ -65,7 +66,7 @@ class SessionTokenTest(unittest.TestCase):
         response = Response()
         if how == "password":
             form = SimpleNamespace(username="ana@example.com", password="asado con amigos")
-            auth.login.__wrapped__(None, response, form, self.db, **choice)
+            auth.login.__wrapped__(REQUEST, response, form, self.db, **choice)
         else:
             info = MagicMock(status_code=200)
             info.json.return_value = {"aud": "client", "email": "ana@example.com", "sub": "1", "email_verified": "true"}

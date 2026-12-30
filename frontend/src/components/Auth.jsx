@@ -160,8 +160,8 @@ export default function Auth({ onLogin }) {
       await api.post('/resend-verification', { email });
       showToast(t.emailSent, 'success');
       setNeedsVerification(false);
-    } catch {
-      showToast(t.defaultError, 'error');
+    } catch (err) {
+      showToast(err.response?.data?.detail || t.defaultError, 'error');
     } finally {
       setIsResending(false);
     }
