@@ -1,4 +1,4 @@
-import { plainNumber } from './transactionRules.js';
+import { plainNumber } from './amounts.js';
 
 const HEADERS = ['Fecha', 'Activo', 'Tipo', 'Cantidad', 'Precio unitario', 'Divisa operada', 'Plataforma'];
 

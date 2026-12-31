@@ -17,7 +17,8 @@ const readOne = (row) => {
 const problemOf = (row) => {
   const { transactions, problems } = read(row);
   assert.deepEqual([transactions.length, problems.length], [0, 1], row);
-  return problems[0];
+  assert.equal(problems[0].row, 2);
+  return problems[0].text;
 };
 
 test('reads an operation', () => {
@@ -37,13 +38,14 @@ test('interest paid in cash carries its amount in the price', () => {
 });
 
 test('a decimal comma is not taken for another column', () => {
-  assert.match(problemOf('05/12/2026 14:30,SPY,Compra,10,5,1000,ARS,IOL'), /^Fila 2: tiene columnas de más.*punto/);
+  assert.match(problemOf('05/12/2026 14:30,SPY,Compra,10,5,1000,ARS,IOL'), /^Tiene columnas de más.*punto/);
 });
 
 test('a row with a missing column is not skipped in silence', () => {
   const { transactions, problems } = read(ROW, '05/12/2026 14:30,KO,Compra,10,1000,ARS', ROW);
   assert.deepEqual([transactions.length, problems.length], [0, 1]);
-  assert.match(problems[0], /^Fila 3: le faltan columnas/);
+  assert.equal(problems[0].row, 3);
+  assert.match(problems[0].text, /^Le faltan columnas: tiene 6 y van 7/);
 });
 
 test('reads what Excel saves in Spanish: semicolons, decimal comma, blank rows and its own encoding', () => {
@@ -63,29 +65,26 @@ test('semicolons with a decimal point work too', () => {
 
 test('every wrong value says which row and why', () => {
   const cases = [
-    [ROW.replace('ARS', 'Pesos'), /la moneda "Pesos" no existe/], [ROW.replace('Compra', 'Regalo'), /el tipo "Regalo" no existe/],
-    [ROW.replace('SPY', 'NOPE'), /el activo "NOPE" no está soportado/], [ROW.replace(',10,', ',10abc,'), /"10abc" no es un número/],
-    [ROW.replace(',10,', ',-10,'), /"-10" no es un número/], [ROW.replace(',10,', ',0,'), /la cantidad tiene que ser mayor a 0/],
-    [ROW.replace(',1000,', ',0,'), /el precio unitario tiene que ser mayor a 0/], [ROW.replace(',10,', ',,'), /falta completar "Cantidad"/],
+    [ROW.replace('ARS', 'Pesos'), /^La moneda "Pesos" no existe/], [ROW.replace('Compra', 'Regalo'), /^El tipo "Regalo" no existe/],
+    [ROW.replace('SPY', 'NOPE'), /^El activo "NOPE" no está soportado/], [ROW.replace(',10,', ',10abc,'), /"10abc" no es un número/],
+    [ROW.replace(',10,', ',-10,'), /"-10" no es un número/], [ROW.replace(',10,', ',0,'), /^La cantidad tiene que ser mayor a 0/],
+    [ROW.replace(',1000,', ',0,'), /^El precio unitario tiene que ser mayor a 0/], [ROW.replace(',10,', ',,'), /^Falta completar "Cantidad"/],
     [ROW.replace('/2026', '/0026'), /del año 2000/], [ROW.replace('/2026', '/2030'), /futura/], [ROW.replace('/2026', '/26'), /DD\/MM\/AAAA/],
     [ROW.replace('05/12', '31/02'), /no es válida/], [ROW.replace('14:30', '25:00'), /no es válida/],
     [ROW.replace(',10,', ',Infinity,'), /no es un número/], [ROW.replace(',10,', ',99999999999999999999,'), /demasiado grande/],
   ];
-  for (const [row, expected] of cases) {
-    assert.match(problemOf(row), expected);
-    assert.match(problemOf(row), /^Fila 2: /);
-  }
+  for (const [row, expected] of cases) assert.match(problemOf(row), expected);
 });
 
 test('row numbers are the ones of the file, blank lines included', () => {
-  assert.match(read(ROW, '', ROW.replace('ARS', 'EUR')).problems[0], /^Fila 4: /);
+  assert.equal(read(ROW, '', ROW.replace('ARS', 'EUR')).problems[0].row, 4);
 });
 
 test('files that are not the template are rejected whole', () => {
-  assert.match(parseTransactionsCsv('', options).problems[0], /Faltan estas columnas/);
-  assert.match(parseTransactionsCsv('a,b\n1,2', options).problems[0], /Faltan estas columnas/);
-  assert.match(read().problems[0], /ninguna operación/);
-  assert.match(read(...Array(5001).fill(ROW)).problems[0], /5001 operaciones/);
+  assert.match(parseTransactionsCsv('', options).problems[0].text, /Faltan estas columnas/);
+  assert.match(parseTransactionsCsv('a,b\n1,2', options).problems[0].text, /Faltan estas columnas/);
+  assert.match(read().problems[0].text, /ninguna operación/);
+  assert.match(read(...Array(5001).fill(ROW)).problems[0].text, /5001 operaciones/);
 });
 
 test('the template and the demo file are valid', () => {

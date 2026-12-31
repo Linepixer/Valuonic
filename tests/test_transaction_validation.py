@@ -5,13 +5,12 @@ import unittest
 from datetime import datetime, timezone
 from decimal import Decimal
 from unittest.mock import patch
-from urllib.parse import urlencode
 
 os.environ["APP_TIMEZONE"] = "America/Argentina/Buenos_Aires"
 os.environ.setdefault("SECRET_KEY", "test-only-secret-key")
 os.environ.setdefault("FRONTEND_URL", "http://localhost:3000")
 
-from sqlalchemy import create_engine, event  # noqa: E402
+from sqlalchemy import create_engine  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
@@ -21,7 +20,6 @@ from app.database import get_db  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models.asset import Asset  # noqa: E402
 from app.models.asset_price import AssetPrice  # noqa: E402
-from app.models.corporate_event import CorporateEvent  # noqa: E402
 from app.models.transaction import Transaction  # noqa: E402
 from app.models.user import User  # noqa: E402
 
@@ -32,19 +30,11 @@ GOOD = {
 }
 
 
-@event.listens_for(Transaction, "load")
-@event.listens_for(Transaction, "refresh")
-def _restore_time_zone(transaction, *_):
-    # PostgreSQL gives it back with the time; SQLite drops it.
-    if transaction.timestamp.tzinfo is None:
-        transaction.__dict__["timestamp"] = transaction.timestamp.replace(tzinfo=timezone.utc)
-
-
-def call(method, path, body=None, params=None):
+def call(method, path, body=None):
     """Runs a request through the whole app. FastAPI's TestClient needs a package that the image doesn't have."""
     content = body if isinstance(body, bytes) else json.dumps(body).encode()
     scope = {
-        "type": "http", "method": method, "path": path, "raw_path": path.encode(), "query_string": urlencode(params or {}).encode(),
+        "type": "http", "method": method, "path": path, "raw_path": path.encode(), "query_string": b"",
         "headers": [(b"content-type", b"application/json")], "client": ("203.0.113.1", 1), "server": ("test", 80), "scheme": "http",
         "http_version": "1.1", "root_path": "",
     }
@@ -68,7 +58,7 @@ class TransactionApiTest(unittest.TestCase):
         limiter.reset()
         engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
         self.addCleanup(engine.dispose)
-        for model in (User, Asset, AssetPrice, CorporateEvent, Transaction):
+        for model in (User, Asset, AssetPrice, Transaction):
             model.__table__.create(engine)
         self.db = Session(engine)
         self.addCleanup(self.db.close)
@@ -170,45 +160,9 @@ class TransactionApiTest(unittest.TestCase):
         self.assertEqual(len(listed), 1)
         self.assertEqual(call("DELETE", f"/transactions/{listed[0]['id']}")[0], 204)
 
-    def available(self, at="2026-12-10T12:00:00Z", ticker="SPY"):
-        return call("GET", "/transactions/available", params={"ticker": ticker, "at": at})[1]["quantity"]
-
-    def test_available_to_sell(self):
-        self.assertEqual(self.available(), 0)
-        self.post(quantity=10)
-        self.post(quantity=4, total_value=4000, type="Venta", timestamp="2026-12-05T15:00:00Z")
-        self.assertEqual((self.available("2026-11-30T12:00:00Z"), self.available("2026-12-10T12:00:00Z")), (0, 6))
-        # On December 2nd there were 10, but 4 of them are sold later.
-        self.assertEqual(self.available("2026-12-02T12:00:00Z"), 6)
-        self.assertEqual(self.available(ticker="BTC"), 0)
-        self.assertEqual(call("GET", "/transactions/available", params={"ticker": "SPY", "at": "0026-01-01T00:00:00Z"})[0], 422)
-
-    def test_available_to_sell_around_a_split(self):
-        self.post(quantity=10)
-        spy = self.db.query(Asset).filter_by(ticker="SPY").one()
-        self.db.add(CorporateEvent(asset_id=spy.id, type="stock_split", ratio=3, timestamp=datetime(2026, 12, 15)))
-        self.db.commit()
-        self.assertEqual((self.available("2026-12-14T12:00:00Z"), self.available("2026-12-15T12:00:00Z")), (10, 30))
-
-    def test_selling_more_than_there_was_is_saved_and_reported(self):
-        self.assertEqual(call("POST", "/transactions/bulk", [GOOD, {**GOOD, "type": "Venta"}])[1]["oversold"], [])
-        too_much = [{**GOOD, "ticker": "KO"}, {**GOOD, "ticker": "KO", "type": "Venta", "quantity": 11, "total_value": 11000, "timestamp": "2026-12-02T15:00:00Z"}]
-        status, answer = call("POST", "/transactions/bulk", too_much)
-        self.assertEqual((status, answer["oversold"]), (201, ["KO"]))
-
-    def test_a_few_cents_under_zero_are_not_reported(self):
-        def oversold(ticker, sold):
-            sale = {**GOOD, "ticker": ticker, "type": "Venta", "quantity": sold, "total_value": sold * 1000, "timestamp": "2026-12-02T15:00:00Z"}
-            return call("POST", "/transactions/bulk", [{**GOOD, "ticker": ticker}, sale])[1]["oversold"]
-
-        self.assertEqual(oversold("XRP", 10.005), [])
-        self.assertEqual(oversold("BTC", 10.05), ["BTC"])
-
-    def test_adding_decimals_leaves_no_noise(self):
-        # In floats, 0.7 + 0.1 is slightly less than 0.8, and selling the 0.8 would warn.
-        for quantity in (0.7, 0.1):
-            self.post(ticker="BTC", quantity=quantity, total_value=quantity * 1000)
-        self.assertEqual(self.available(ticker="BTC"), 0.8)
+    def test_selling_more_than_there_was_is_allowed(self):
+        # The history may be loaded out of order.
+        self.assertEqual(self.post(type="Venta")[0], 201)
 
 
 if __name__ == "__main__":

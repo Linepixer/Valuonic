@@ -1,4 +1,5 @@
-import { MAX_IMPORT_ROWS, roundAmount, transactionProblem } from './transactionRules.js';
+import { roundAmount } from './amounts.js';
+import { CURRENCIES, MAX_IMPORT_ROWS, transactionProblems } from './transactionRules.js';
 
 const HEADERS = ['Fecha', 'Activo', 'Tipo', 'Cantidad', 'Precio unitario', 'Divisa operada', 'Plataforma'];
 const TYPES = { compra: 'Compra', venta: 'Venta', intereses: 'Intereses', interes: 'Intereses', 'fee de red': 'Fee de Red' };
@@ -50,23 +51,23 @@ const readTime = (text) => {
 
 const readRow = (cell, { hasDecimalComma, tickers, today }) => {
   const missing = ['Fecha', 'Activo', 'Tipo', 'Cantidad', 'Precio unitario', 'Divisa operada'].find(name => !cell[name]);
-  if (missing) return { problem: `falta completar "${missing}".` };
+  if (missing) return { problem: `Falta completar "${missing}".` };
 
   const timestamp = readTime(cell.Fecha);
-  if (!timestamp) return { problem: `la fecha "${cell.Fecha}" no tiene el formato DD/MM/AAAA HH:MM.` };
+  if (!timestamp) return { problem: `La fecha "${cell.Fecha}" no tiene el formato DD/MM/AAAA HH:MM.` };
 
   const ticker = cell.Activo.toUpperCase();
-  if (tickers.length > 0 && !tickers.includes(ticker)) return { problem: `el activo "${cell.Activo}" no está soportado.` };
+  if (tickers.length > 0 && !tickers.includes(ticker)) return { problem: `El activo "${cell.Activo}" no está soportado.` };
 
   const type = TYPES[cell.Tipo.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ')];
-  if (!type) return { problem: `el tipo "${cell.Tipo}" no existe. Usá Compra, Venta, Intereses o Fee de Red.` };
+  if (!type) return { problem: `El tipo "${cell.Tipo}" no existe. Usá Compra, Venta, Intereses o Fee de Red.` };
 
   const currency = cell['Divisa operada'].toUpperCase();
-  if (!['ARS', 'USD'].includes(currency)) return { problem: `la moneda "${cell['Divisa operada']}" no existe. Usá ARS o USD.` };
+  if (!CURRENCIES.includes(currency)) return { problem: `La moneda "${cell['Divisa operada']}" no existe. Usá ARS o USD.` };
 
   const [quantity, price] = ['Cantidad', 'Precio unitario'].map(name => readNumber(cell[name], hasDecimalComma));
-  if (Number.isNaN(quantity)) return { problem: `la cantidad "${cell.Cantidad}" no es un número válido.` };
-  if (Number.isNaN(price)) return { problem: `el precio "${cell['Precio unitario']}" no es un número válido.` };
+  if (Number.isNaN(quantity)) return { problem: `La cantidad "${cell.Cantidad}" no es un número válido.` };
+  if (Number.isNaN(price)) return { problem: `El precio "${cell['Precio unitario']}" no es un número válido.` };
 
   const isCashInterest = type === 'Intereses' && quantity === 0;
   const transaction = {
@@ -79,29 +80,29 @@ const readRow = (cell, { hasDecimalComma, tickers, today }) => {
     operated_currency: currency,
     platform: cell.Plataforma || null,
   };
-  const problem = transactionProblem(transaction, today);
-  return problem ? { problem: problem[0].toLowerCase() + problem.slice(1) } : { transaction };
+  const [problem] = Object.values(transactionProblems(transaction, today));
+  return problem ? { problem } : { transaction };
 };
 
 /**
  * Reads the CSV of the template, separated by commas or, the way Excel saves it in Spanish, by semicolons and with a
- * decimal comma. Returns { transactions, problems }: with a single problem nothing should be imported, because half a
- * history gives wrong gains.
+ * decimal comma. Returns { transactions, problems }, each problem with its row unless it is about the whole file: with a
+ * single one nothing should be imported, because half a history gives wrong gains.
  */
 export const parseTransactionsCsv = (text, { tickers = [], today } = {}) => {
-  const fail = (...problems) => ({ transactions: [], problems });
+  const reject = (text) => ({ transactions: [], problems: [{ text }] });
   const [header, ...rest] = text.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
 
   const separator = header.split(';').length > header.split(',').length ? ';' : ',';
   const names = splitLine(header, separator);
   const missing = HEADERS.filter(name => !names.includes(name));
-  if (missing.length > 0) return fail(`Faltan estas columnas: ${missing.join(', ')}. Usá la plantilla para ver el formato.`);
+  if (missing.length > 0) return reject(`Faltan estas columnas: ${missing.join(', ')}. Usá la plantilla para ver el formato.`);
 
   const rows = rest
     .map((line, index) => ({ number: index + 2, cells: splitLine(line, separator) }))
     .filter(({ cells }) => cells.some(cell => cell !== ''));
-  if (rows.length === 0) return fail('El archivo no tiene ninguna operación.');
-  if (rows.length > MAX_IMPORT_ROWS) return fail(`El archivo tiene ${rows.length} operaciones y se pueden importar hasta ${MAX_IMPORT_ROWS} por vez.`);
+  if (rows.length === 0) return reject('El archivo no tiene ninguna operación.');
+  if (rows.length > MAX_IMPORT_ROWS) return reject(`El archivo tiene ${rows.length} operaciones y se pueden importar hasta ${MAX_IMPORT_ROWS} por vez.`);
 
   const amounts = [names.indexOf('Cantidad'), names.indexOf('Precio unitario')];
   const hasDecimalComma = rows.some(({ cells }) => amounts.some(column => cells[column]?.includes(',')));
@@ -110,17 +111,17 @@ export const parseTransactionsCsv = (text, { tickers = [], today } = {}) => {
   const problems = [];
   for (const { number, cells } of rows) {
     if (cells.length < names.length) {
-      problems.push(`Fila ${number}: le faltan columnas, tiene ${cells.length} y van ${names.length}.`);
+      problems.push({ row: number, text: `Le faltan columnas: tiene ${cells.length} y van ${names.length}.` });
       continue;
     }
     if (cells.slice(names.length).some(cell => cell !== '')) {
-      problems.push(`Fila ${number}: tiene columnas de más. Si usaste coma para los decimales, cambiala por un punto.`);
+      problems.push({ row: number, text: 'Tiene columnas de más. Si usaste coma para los decimales, cambiala por un punto.' });
       continue;
     }
     const cell = Object.fromEntries(names.map((name, column) => [name, cells[column]]));
     const { transaction, problem } = readRow(cell, { hasDecimalComma, tickers, today });
-    if (problem) problems.push(`Fila ${number}: ${problem}`);
+    if (problem) problems.push({ row: number, text: problem });
     else transactions.push(transaction);
   }
-  return problems.length > 0 ? fail(...problems) : { transactions, problems };
+  return { transactions: problems.length > 0 ? [] : transactions, problems };
 };

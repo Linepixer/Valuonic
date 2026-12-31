@@ -1,12 +1,11 @@
 import { useState, useRef } from 'react';
-import { Upload, FileSpreadsheet, AlertCircle, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { Upload, FileSpreadsheet, AlertCircle, CheckCircle2 } from 'lucide-react';
 import api from '../api';
 import Reveal from './Reveal';
+import { formatCents, formatQuantity } from '../amounts';
 import { decodeCsv, parseTransactionsCsv } from '../transactionsImport';
 
-const MAX_PROBLEMS_SHOWN = 5;
-
-const formatNumber = (value) => value.toLocaleString('es-AR', { maximumFractionDigits: 8 });
+const PROBLEMS_SHOWN = 5;
 
 const formatDate = (dateString) => {
   const d = new Date(dateString);
@@ -20,15 +19,15 @@ export default function ImportTransactions({ onImportSuccess, onCancel, onDataCh
   const [file, setFile] = useState(null);
   const [previewData, setPreviewData] = useState([]);
   const [problems, setProblems] = useState([]);
+  const [showsAllProblems, setShowsAllProblems] = useState(false);
   const [loading, setLoading] = useState(false);
   const [importedCount, setImportedCount] = useState(null);
-  const [oversold, setOversold] = useState([]);
   const fileInputRef = useRef(null);
 
   const readFile = async (selectedFile) => {
     if (!selectedFile) return;
     if (!/\.csv$/i.test(selectedFile.name)) {
-      setProblems(['Elegí un archivo CSV. Si lo tenés en Excel, guardalo con "Guardar como" y el tipo CSV.']);
+      setProblems([{ text: 'Elegí un archivo CSV. Si lo tenés en Excel, guardalo con "Guardar como" y el tipo CSV.' }]);
       return;
     }
     try {
@@ -36,10 +35,11 @@ export default function ImportTransactions({ onImportSuccess, onCancel, onDataCh
       const result = parseTransactionsCsv(text, { tickers: assets.map(asset => asset.ticker.toUpperCase()) });
       setPreviewData(result.transactions);
       setProblems(result.problems);
+      setShowsAllProblems(false);
       setFile(selectedFile);
     } catch (err) {
       console.error('Error reading the file:', err);
-      setProblems(['No se pudo leer el archivo.']);
+      setProblems([{ text: 'No se pudo leer el archivo.' }]);
     }
   };
 
@@ -57,13 +57,12 @@ export default function ImportTransactions({ onImportSuccess, onCancel, onDataCh
   const submitImport = async () => {
     setLoading(true);
     try {
-      const res = await api.post('/transactions/bulk', previewData);
+      await api.post('/transactions/bulk', previewData);
       setImportedCount(previewData.length);
-      setOversold(res.data.oversold);
       if (onDataChanged) onDataChanged();
     } catch (err) {
       console.error("Error bulk importing:", err);
-      setProblems([err.response?.data?.detail || 'Error al importar las transacciones. Probá de nuevo.']);
+      setProblems([{ text: err.response?.data?.detail || 'Error al importar las transacciones. Probá de nuevo.' }]);
       setLoading(false);
     }
   };
@@ -87,12 +86,6 @@ export default function ImportTransactions({ onImportSuccess, onCancel, onDataCh
         <p style={{ color: 'var(--text-muted)', marginBottom: '2.5rem', fontSize: '1.1rem' }}>
           Se importaron correctamente {importedCount} transacciones a tu portafolio.
         </p>
-        {oversold.length > 0 && (
-          <p className="transaction-warning" style={{ maxWidth: '520px', textAlign: 'left', marginBottom: '2rem' }}>
-            <AlertTriangle size={16} />
-            <span>En algún momento vendiste o descontaste más de lo que tenías de {oversold.join(', ')}. Fijate si te falta cargar alguna compra.</span>
-          </p>
-        )}
         <button
           className="btn-primary"
           onClick={() => onImportSuccess(importedCount)}
@@ -104,14 +97,31 @@ export default function ImportTransactions({ onImportSuccess, onCancel, onDataCh
     );
   }
 
+  const wrongRows = problems.filter(problem => problem.row);
+  const hiddenRows = showsAllProblems ? 0 : Math.max(0, wrongRows.length - PROBLEMS_SHOWN);
   const problemsBox = problems.length > 0 && (
-    <div role="alert" style={{ padding: '1rem', background: 'rgba(239, 68, 68, 0.1)', color: 'var(--loss)', borderRadius: '6px', display: 'flex', alignItems: 'flex-start', gap: '10px', overflowWrap: 'anywhere' }}>
-      <AlertCircle size={20} style={{ flexShrink: 0 }} />
-      <div>
-        {problems.slice(0, MAX_PROBLEMS_SHOWN).map(problem => <div key={problem}>{problem}</div>)}
-        {problems.length > MAX_PROBLEMS_SHOWN && <div>Y {problems.length - MAX_PROBLEMS_SHOWN} más.</div>}
-        {file && <div style={{ marginTop: '0.5rem' }}>No se importó nada. Corregí el archivo y volvé a elegirlo.</div>}
+    <div role="alert" style={{ padding: '1.25rem 1.5rem', background: 'var(--bg-main)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)' }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+        <AlertCircle size={20} color="var(--loss)" style={{ flexShrink: 0, marginTop: '0.1rem' }} />
+        <div style={{ overflowWrap: 'anywhere' }}>
+          <div className="font-semibold">
+            {wrongRows.length === 0 ? problems[0].text : (wrongRows.length === 1 ? '1 fila con problemas' : `${wrongRows.length} filas con problemas`)}
+          </div>
+          {file && <div className="text-muted" style={{ fontSize: '0.9rem', marginTop: '0.2rem' }}>No se importó nada. Corregí el archivo y volvé a elegirlo.</div>}
+        </div>
       </div>
+      {wrongRows.length > 0 && (
+        <div style={{ marginTop: '1rem' }}>
+          {wrongRows.slice(0, wrongRows.length - hiddenRows).map(({ row, text }) => (
+            <div key={row} className="import-problem"><span>Fila {row}</span><span>{text}</span></div>
+          ))}
+          {wrongRows.length > PROBLEMS_SHOWN && (
+            <button className="btn-secondary" style={{ marginTop: '0.75rem' }} onClick={() => setShowsAllProblems(shows => !shows)}>
+              {showsAllProblems ? 'Ver menos' : `Ver ${hiddenRows} más`}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
   // Newest first on screen, but sent as they come in the file, so a row the API rejects can be found there.
@@ -302,10 +312,10 @@ export default function ImportTransactions({ onImportSuccess, onCancel, onDataCh
                         <td data-label="Activo" className="font-semibold">{row.ticker}</td>
                         <td data-label="Tipo" style={{ whiteSpace: 'nowrap' }}>{row.type}</td>
                         <td data-label="Cantidad" className="text-right">
-                          {row.quantity === 0 ? '-' : formatNumber(row.quantity)}
+                          {row.quantity === 0 ? '-' : formatQuantity(row.quantity)}
                         </td>
                         <td data-label="Precio Un." className="text-right">
-                          {formatNumber(row.quantity === 0 ? row.total_value : row.price_per_unit)}
+                          {formatCents(row.quantity === 0 ? row.total_value : row.price_per_unit)}
                         </td>
                         <td data-label="Moneda">{row.operated_currency}</td>
                         <td data-label="Plataforma" className="text-muted">{row.platform || '-'}</td>

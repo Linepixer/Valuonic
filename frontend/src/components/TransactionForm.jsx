@@ -1,25 +1,26 @@
 import { useState, useEffect } from 'react';
-import { AlertTriangle } from 'lucide-react';
 import api from '../api';
+import { amountText, formatMoney, formatQuantity, parseAmount, roundAmount } from '../amounts';
 import { toLocalDate } from '../chartDates';
 import { DOLLAR_PEGGED } from '../investments';
-import {
-  CURRENCIES, FIRST_DAY, MAX_PLATFORM_LENGTH, TRANSACTION_TYPES, amountText, localDay, looksLikeThousands, parseAmount,
-  transactionProblem,
-} from '../transactionRules';
+import { CURRENCIES, FIRST_DAY, MAX_PLATFORM_LENGTH, TRANSACTION_TYPES, localDay, transactionProblems } from '../transactionRules';
 
 // Bought with the MEP dollar, unlike crypto and banknotes; the rate itself comes from the API.
 const CEDEARS = ['SPY', 'QQQ', 'GLD', 'DIA', 'NVDA', 'KO', 'MELI', 'AAPL', 'AMD', 'MSFT', 'META', 'TSLA', 'GOOGL', 'AMZN'];
 
-// The dollars of a same day differ by far less than this; beyond it, there is probably a digit or a separator wrong.
-const UNUSUAL_RATE_FACTOR = 1.5;
-
-const formatNumber = (value) => value.toLocaleString('es-AR', { maximumFractionDigits: 8 });
-
-const formatMoney = (value, currency) => new Intl.NumberFormat('es-AR', { style: 'currency', currency, maximumFractionDigits: 8 })
-  .format(value).replace('US$', 'USD');
+const FIELDS = ['timestamp', 'ticker', 'quantity', 'price_per_unit', 'total_value', 'exchange_rate', 'platform'];
 
 const onlyAmount = (text) => text.replace(/[^0-9.,]/g, '');
+
+function Field({ name, label, problem, isWide, children }) {
+  return (
+    <div className={problem ? 'form-field invalid' : 'form-field'} style={isWide ? { gridColumn: '1 / -1' } : undefined}>
+      <label className="summary-label" htmlFor={`tx-${name}`}>{label} <span className="text-loss">*</span></label>
+      {children}
+      <p className="field-problem" id={`tx-${name}-problem`} aria-live="polite">{problem}</p>
+    </div>
+  );
+}
 
 export default function TransactionForm({ onTransactionAdded }) {
   const [timestamp, setTimestamp] = useState('');
@@ -32,13 +33,14 @@ export default function TransactionForm({ onTransactionAdded }) {
   const [isTotalTyped, setIsTotalTyped] = useState(false);
   const [operatedCurrency, setOperatedCurrency] = useState('ARS');
   const [exchangeRate, setExchangeRate] = useState('');
-  const [suggestedRate, setSuggestedRate] = useState(null);
   const [loadingRate, setLoadingRate] = useState(false);
-  const [available, setAvailable] = useState(null);
   const [platform, setPlatform] = useState('');
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  // A field is only marked after leaving it or trying to save, not while it is being filled in.
+  const [leftFields, setLeftFields] = useState([]);
+  const [hasTriedToSave, setHasTriedToSave] = useState(false);
 
   useEffect(() => {
     const now = new Date();
@@ -52,7 +54,6 @@ export default function TransactionForm({ onTransactionAdded }) {
   // rate of the previous date while the new one arrives.
   useEffect(() => {
     setExchangeRate('');
-    setSuggestedRate(null);
     setLoadingRate(false);
     // Typing a year by hand goes through 0002, 0020 and 0202 before 2025.
     if (!ticker || !operationDay || operationDay < FIRST_DAY) return;
@@ -63,10 +64,7 @@ export default function TransactionForm({ onTransactionAdded }) {
       try {
         const res = await api.get('/transactions/exchange-rate', { params: { ticker, day: operationDay } });
         // Whatever was typed meanwhile wins over the suggestion.
-        if (!cancelled && res.data.rate) {
-          setSuggestedRate(res.data.rate);
-          setExchangeRate(prev => prev === '' ? amountText(res.data.rate) : prev);
-        }
+        if (!cancelled && res.data.rate) setExchangeRate(prev => prev === '' ? amountText(res.data.rate) : prev);
       } catch (err) {
         console.error('Error fetching the exchange rate:', err);
       } finally {
@@ -87,27 +85,6 @@ export default function TransactionForm({ onTransactionAdded }) {
   // of themselves, which have to be recorded as a quantity or the balance never grows.
   const isCashInterest = isIntereses && CEDEARS.includes(ticker);
   const isUnitInterest = isIntereses && !isCashInterest;
-  const takesUnitsOut = type === 'Venta' || isFeeDeRed;
-
-  // Selling more than there was is allowed, since the purchase may be loaded later, but not without saying it.
-  useEffect(() => {
-    setAvailable(null);
-    if (!takesUnitsOut || !ticker || !operationDay || operationDay < FIRST_DAY || operationDay > localDay()) return;
-
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      try {
-        const res = await api.get('/transactions/available', { params: { ticker, at: new Date(timestamp).toISOString() } });
-        if (!cancelled) setAvailable(res.data.quantity);
-      } catch (err) {
-        console.error('Error fetching the available quantity:', err);
-      }
-    }, 300);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [takesUnitsOut, ticker, timestamp, operationDay]);
 
   const getExchangeRateLabel = () => {
     if (!ticker) return 'Cotización del Dólar';
@@ -153,7 +130,7 @@ export default function TransactionForm({ onTransactionAdded }) {
     }
     const isPegged = DOLLAR_PEGGED.has(nextTicker) && nextCurrency === 'USD';
     setUnitPrice(isPegged ? '1' : '');
-    setTotalValue(isPegged ? quantity : '');
+    setTotalValue(isPegged ? follow(parseAmount(quantity)) : '');
   };
 
   const handleTickerChange = (e) => {
@@ -178,45 +155,62 @@ export default function TransactionForm({ onTransactionAdded }) {
     }
   };
 
+  const typedQuantity = parseAmount(quantity);
+  const typedPrice = parseAmount(unitPrice);
+  const typedTotal = parseAmount(totalValue);
   const operation = {
     timestamp,
     type,
-    quantity: isCashInterest ? 0 : parseAmount(quantity),
-    price_per_unit: isCashInterest ? 0 : parseAmount(unitPrice),
-    total_value: parseAmount(totalValue),
+    quantity: isCashInterest ? 0 : typedQuantity,
+    // The field shows the one that follows in cents; what is saved is the exact number.
+    price_per_unit: isCashInterest ? 0 : roundAmount(isTotalTyped ? typedTotal / typedQuantity : typedPrice),
+    total_value: roundAmount(isCashInterest || isTotalTyped ? typedTotal : typedQuantity * typedPrice),
     operated_currency: operatedCurrency,
     exchange_rate: parseAmount(exchangeRate),
     platform: platform.trim(),
   };
 
-  // The form reads "1.500" as one and a half: showing what it understood is what catches it.
-  const getSummary = () => {
-    const { quantity: units, price_per_unit: price, total_value: total, exchange_rate: rate } = operation;
-    if (!ticker || !(total > 0) || (!isCashInterest && !(units > 0 && price > 0))) return null;
-    const what = isCashInterest
-      ? `${type} de ${ticker}: ${formatMoney(total, operatedCurrency)}`
-      : `${type} de ${formatNumber(units)} ${ticker} a ${formatMoney(price, operatedCurrency)} = ${formatMoney(total, operatedCurrency)}`;
-    return rate > 0 ? `${what} · Dólar a ${formatMoney(rate, 'ARS')}` : what;
+  const getProblems = () => {
+    const problems = transactionProblems(operation);
+    if (!timestamp) problems.timestamp = 'Completá la fecha y la hora.';
+    if (!ticker) problems.ticker = 'Elegí un activo.';
+    if (!operation.platform) problems.platform = 'Completá la plataforma.';
+
+    const amounts = [['exchange_rate', 'la cotización', exchangeRate], ['total_value', isCashInterest ? 'el monto' : 'el total', totalValue]];
+    if (!isCashInterest) amounts.push(['quantity', 'la cantidad', quantity], ['price_per_unit', 'el precio', unitPrice]);
+    for (const [field, name, text] of amounts) {
+      if (text === '') problems[field] = `Completá ${name}.`;
+      else if (Number.isNaN(parseAmount(text))) problems[field] = 'Usá un solo punto o coma, para los decimales.';
+    }
+
+    // It fills itself in once there is an asset.
+    if (!ticker) delete problems.exchange_rate;
+    // The one that follows is only wrong because of the others.
+    const [typed, following] = isTotalTyped ? ['total_value', 'price_per_unit'] : ['price_per_unit', 'total_value'];
+    if (!isCashInterest && (problems.quantity || problems[typed])) delete problems[following];
+    return problems;
   };
 
-  const getWarnings = () => {
-    const warnings = [quantity, unitPrice, totalValue, exchangeRate].filter(looksLikeThousands).map(text =>
-      `"${text}" se toma como ${formatNumber(parseAmount(text))}. Si eran miles, escribilo sin el punto: ${text.replace('.', '')}.`);
-    if (takesUnitsOut && available !== null && operation.quantity > available) {
-      warnings.push(`${available > 0 ? `A esa fecha tenías ${formatNumber(available)}` : 'A esa fecha no tenías'} ${ticker} disponibles. Si te falta cargar una compra, podés guardarla igual.`);
-    }
-    const rate = operation.exchange_rate;
-    if (suggestedRate && rate > 0 && (rate > suggestedRate * UNUSUAL_RATE_FACTOR || rate < suggestedRate / UNUSUAL_RATE_FACTOR)) {
-      warnings.push(`La cotización es muy distinta a la de ese día, ${formatMoney(suggestedRate, 'ARS')}.`);
-    }
-    return [...new Set(warnings)];
-  };
+  const problems = getProblems();
+  const problemOf = (field) => (hasTriedToSave || leftFields.includes(field) ? problems[field] : undefined);
+
+  const fieldProps = (field) => ({
+    id: `tx-${field}`,
+    onBlur: (e) => { if (e.target.value !== '') setLeftFields(prev => (prev.includes(field) ? prev : [...prev, field])); },
+    'aria-invalid': Boolean(problemOf(field)),
+    'aria-describedby': `tx-${field}-problem`,
+    style: inputStyle,
+  });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const problem = transactionProblem(operation) || (!operation.platform && 'Completá la plataforma.');
-    setError(problem || '');
-    if (problem) return;
+    setError('');
+    const firstWrong = FIELDS.find(field => problems[field]);
+    if (firstWrong) {
+      setHasTriedToSave(true);
+      document.getElementById(`tx-${firstWrong}`).focus();
+      return;
+    }
 
     setLoading(true);
     try {
@@ -230,8 +224,11 @@ export default function TransactionForm({ onTransactionAdded }) {
     }
   };
 
-  const summary = getSummary();
-  const warnings = getWarnings();
+  const hasSummary = ticker && !problems.quantity && !problems.price_per_unit && !problems.total_value;
+  const summaryDetails = [
+    !isCashInterest && `${formatMoney(operation.price_per_unit, operatedCurrency)} por unidad`,
+    !problems.exchange_rate && `dólar a ${formatMoney(operation.exchange_rate, 'ARS')}`,
+  ].filter(Boolean).join(' · ');
 
   const inputStyle = {
     padding: '0.75rem',
@@ -243,139 +240,117 @@ export default function TransactionForm({ onTransactionAdded }) {
     marginTop: '0.5rem'
   };
 
-  const selectTickerStyle = {
-    ...inputStyle,
-    color: ticker === '' ? 'var(--text-muted)' : 'var(--text-main)'
-  };
-
   return (
-    <div>
-      <form onSubmit={handleSubmit} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+    <form onSubmit={handleSubmit} noValidate style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', alignItems: 'start', gap: '1rem' }}>
+      <Field name="timestamp" label="Fecha y Hora" problem={problemOf('timestamp')} isWide>
+        <input
+          {...fieldProps('timestamp')}
+          type="datetime-local"
+          value={timestamp}
+          onChange={e => setTimestamp(e.target.value)}
+          min={`${FIRST_DAY}T00:00`}
+          max={`${localDay()}T23:59`}
+        />
+      </Field>
 
-        <div style={{ gridColumn: '1 / -1' }}>
-          <label className="summary-label">Fecha y Hora <span className="text-loss">*</span></label>
-          <input
-            type="datetime-local"
-            value={timestamp}
-            onChange={e => setTimestamp(e.target.value)}
-            style={inputStyle}
-            min={`${FIRST_DAY}T00:00`}
-            max={`${localDay()}T23:59`}
-            required
-          />
-        </div>
+      <Field name="ticker" label="Activo" problem={problemOf('ticker')}>
+        <select
+          {...fieldProps('ticker')}
+          value={ticker}
+          onChange={handleTickerChange}
+          style={{ ...inputStyle, color: ticker === '' ? 'var(--text-muted)' : 'var(--text-main)' }}
+        >
+          <option value="" disabled hidden>Ticker de la transacción</option>
+          {TICKERS.map(t => <option key={t} value={t} style={{ color: 'var(--text-main)' }}>{t}</option>)}
+        </select>
+      </Field>
 
-        <div>
-          <label className="summary-label">Activo <span className="text-loss">*</span></label>
-          <select value={ticker} onChange={handleTickerChange} style={selectTickerStyle} required>
-            <option value="" disabled hidden>Ticker de la transacción</option>
-            {TICKERS.map(t => <option key={t} value={t} style={{ color: 'var(--text-main)' }}>{t}</option>)}
-          </select>
-        </div>
+      <Field name="type" label="Tipo de Operación">
+        <select id="tx-type" value={type} onChange={handleTypeChange} style={inputStyle}>
+          {TRANSACTION_TYPES.map(op => <option key={op} value={op}>{op}</option>)}
+        </select>
+      </Field>
 
-        <div>
-          <label className="summary-label">Tipo de Operación <span className="text-loss">*</span></label>
-          <select value={type} onChange={handleTypeChange} style={inputStyle} required>
-            {TRANSACTION_TYPES.map(op => <option key={op} value={op}>{op}</option>)}
-          </select>
-        </div>
+      {!isCashInterest && (
+        <>
+          <Field name="quantity" label="Cantidad" problem={problemOf('quantity')}>
+            <input
+              {...fieldProps('quantity')}
+              type="text"
+              inputMode="decimal"
+              value={quantity}
+              onChange={handleQuantityChange}
+              placeholder={isFeeDeRed ? 'Cantidad descontada' : (isIntereses ? 'Unidades recibidas' : 'Unidades operadas')}
+            />
+          </Field>
 
-        {!isCashInterest && (
-          <>
+          <Field name="price_per_unit" label="Precio Unitario" problem={problemOf('price_per_unit')}>
+            <input
+              {...fieldProps('price_per_unit')}
+              type="text"
+              inputMode="decimal"
+              value={unitPrice}
+              onChange={handleUnitPriceChange}
+              placeholder={isFeeDeRed || isUnitInterest ? 'Cotización por unidad' : 'Monto operado por unidad'}
+            />
+          </Field>
+        </>
+      )}
+
+      <Field name="total_value" label={isCashInterest ? 'Monto Recibido' : 'Valor Total'} problem={problemOf('total_value')}>
+        <input
+          {...fieldProps('total_value')}
+          type="text"
+          inputMode="decimal"
+          value={totalValue}
+          onChange={handleTotalValueChange}
+          placeholder={isCashInterest ? 'Monto cobrado (ej: 35,50)' : (isFeeDeRed ? 'Costo equivalente del fee' : (isIntereses ? 'Valor de lo recibido' : 'Monto total operado'))}
+        />
+      </Field>
+
+      <Field name="currency" label={isCashInterest ? 'Moneda Recibida' : (isIntereses ? 'Moneda del Precio' : 'Moneda Operada')}>
+        <select id="tx-currency" value={operatedCurrency} onChange={handleCurrencyChange} style={inputStyle}>
+          {CURRENCIES.map(currency => <option key={currency} value={currency}>{currency}</option>)}
+        </select>
+      </Field>
+
+      <Field name="exchange_rate" label={getExchangeRateLabel()} problem={loadingRate ? undefined : problemOf('exchange_rate')} isWide>
+        <input
+          {...fieldProps('exchange_rate')}
+          type="text"
+          inputMode="decimal"
+          value={exchangeRate}
+          onChange={e => setExchangeRate(onlyAmount(e.target.value))}
+          placeholder={loadingRate ? 'Buscando la cotización...' : 'Precio del dólar al momento de la operación'}
+        />
+      </Field>
+
+      <Field name="platform" label="Plataforma" problem={problemOf('platform')} isWide>
+        <input
+          {...fieldProps('platform')}
+          type="text"
+          value={platform}
+          onChange={e => setPlatform(e.target.value)}
+          maxLength={MAX_PLATFORM_LENGTH}
+          placeholder="Broker, exchange o entidad en donde se realizó la transacción"
+        />
+      </Field>
+
+      <div style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '0.5rem' }}>
+        {hasSummary && (
+          <div className="transaction-summary">
             <div>
-              <label className="summary-label">Cantidad <span className="text-loss">*</span></label>
-              <input
-                type="text"
-                inputMode="decimal"
-                value={quantity}
-                onChange={handleQuantityChange}
-                style={inputStyle}
-                required
-                placeholder={isFeeDeRed ? 'Cantidad descontada' : (isIntereses ? 'Unidades recibidas' : 'Unidades operadas')}
-              />
+              <div className="font-semibold">{type} de {!isCashInterest && formatQuantity(operation.quantity)} {ticker}</div>
+              <div className="text-muted">{summaryDetails}</div>
             </div>
-
-            <div>
-              <label className="summary-label">Precio Unitario <span className="text-loss">*</span></label>
-              <input
-                type="text"
-                inputMode="decimal"
-                value={unitPrice}
-                onChange={handleUnitPriceChange}
-                style={inputStyle}
-                required
-                placeholder={isFeeDeRed || isUnitInterest ? 'Cotización por unidad' : 'Monto operado por unidad'}
-              />
-            </div>
-          </>
+            <div className="transaction-summary-total">{formatMoney(operation.total_value, operatedCurrency)}</div>
+          </div>
         )}
-
-        <div>
-          <label className="summary-label">
-            {isCashInterest ? 'Monto Recibido' : 'Valor Total'} <span className="text-loss">*</span>
-          </label>
-          <input
-            type="text"
-            inputMode="decimal"
-            value={totalValue}
-            onChange={handleTotalValueChange}
-            style={inputStyle}
-            required
-            placeholder={isCashInterest ? 'Monto cobrado (ej: 35,50)' : (isFeeDeRed ? 'Costo equivalente del fee' : (isIntereses ? 'Valor de lo recibido' : 'Monto total operado'))}
-          />
-        </div>
-
-        <div>
-          <label className="summary-label">
-            {isCashInterest ? 'Moneda Recibida' : (isIntereses ? 'Moneda del Precio' : 'Moneda Operada')} <span className="text-loss">*</span>
-          </label>
-          <select
-            value={operatedCurrency}
-            onChange={handleCurrencyChange}
-            style={inputStyle}
-            required
-          >
-            {CURRENCIES.map(currency => <option key={currency} value={currency}>{currency}</option>)}
-          </select>
-        </div>
-
-        <div style={{ gridColumn: '1 / -1' }}>
-          <label className="summary-label">{getExchangeRateLabel()} <span className="text-loss">*</span></label>
-          <input
-            type="text"
-            inputMode="decimal"
-            value={exchangeRate}
-            onChange={e => setExchangeRate(onlyAmount(e.target.value))}
-            style={inputStyle}
-            required
-            placeholder={loadingRate ? 'Buscando la cotización...' : 'Precio del dólar al momento de la operación'}
-          />
-        </div>
-
-        <div style={{ gridColumn: '1 / -1' }}>
-          <label className="summary-label">Plataforma <span className="text-loss">*</span></label>
-          <input
-            type="text"
-            value={platform}
-            onChange={e => setPlatform(e.target.value)}
-            style={inputStyle}
-            maxLength={MAX_PLATFORM_LENGTH}
-            placeholder="Broker, exchange o entidad en donde se realizó la transacción"
-            required
-          />
-        </div>
-
-        <div style={{ gridColumn: '1 / -1', marginTop: '1rem' }}>
-          {summary && <p className="transaction-summary">{summary}</p>}
-          {warnings.map(warning => (
-            <p key={warning} className="transaction-warning"><AlertTriangle size={16} /> <span>{warning}</span></p>
-          ))}
-          {error && <p className="transaction-error" role="alert">{error}</p>}
-          <button type="submit" disabled={loading} style={{ width: '100%', padding: '1rem', background: 'var(--accent)', color: 'var(--accent-text)', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}>
-            {loading ? 'Guardando...' : 'Guardar Transacción'}
-          </button>
-        </div>
-      </form>
-    </div>
+        {error && <p className="transaction-error" role="alert">{error}</p>}
+        <button type="submit" disabled={loading} style={{ width: '100%', padding: '1rem', background: 'var(--accent)', color: 'var(--accent-text)', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}>
+          {loading ? 'Guardando...' : 'Guardar Transacción'}
+        </button>
+      </div>
+    </form>
   );
 }

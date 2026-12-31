@@ -465,11 +465,18 @@ input:focus, select:focus, textarea:focus {
 .password-meter.good { color: var(--profit); }
 .password-meter .filled { background: currentColor; }
 
-/* Transaction form: what is about to be saved */
-.transaction-summary, .transaction-warning, .transaction-error { margin: 0 0 0.75rem; font-size: 0.9rem; line-height: 1.45; overflow-wrap: anywhere; }
-.transaction-warning { display: flex; gap: 0.5rem; color: #F59E0B; }
-.transaction-warning svg { flex-shrink: 0; margin-top: 0.15rem; }
-.transaction-error { padding: 0.75rem; background: rgba(239, 68, 68, 0.1); border: 1px solid var(--loss); border-radius: 4px; color: var(--loss); }
+/* Transaction form */
+.form-field.invalid input, .form-field.invalid select { border-color: var(--loss) !important; }
+.field-problem { margin-top: 0.4rem; font-size: 0.8rem; line-height: 1.4; color: var(--loss); }
+.field-problem:empty { display: none; }
+.transaction-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1rem; padding: 0.75rem 1rem; font-size: 0.85rem; line-height: 1.5; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md); overflow-wrap: anywhere; }
+.transaction-summary .font-semibold { font-size: 0.95rem; }
+.transaction-summary-total { font-size: 1.3rem; font-weight: 600; }
+.transaction-error { padding: 0.75rem; font-size: 0.9rem; background: rgba(239, 68, 68, 0.1); border: 1px solid var(--loss); border-radius: 4px; color: var(--loss); }
+
+/* Import: the rows that have to be fixed */
+.import-problem { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: 0.75rem; padding: 0.6rem 0; font-size: 0.9rem; line-height: 1.45; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.import-problem span:first-child { font-weight: 600; color: var(--loss); }
 
 /* Tooltip */
 .tooltip-container {

@@ -1,9 +1,8 @@
 from datetime import date, datetime, time, timedelta
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Annotated
 from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
 from app.core.dates import APP_TZ, today
 
@@ -18,23 +17,8 @@ STORED_DECIMALS = Decimal("1e-8")
 TOTAL_TOLERANCE = Decimal("0.01")
 
 
-def _operation_time(value: datetime) -> datetime:
-    # The CSV import sends the time as written in the broker's statement, which is local to APP_TIMEZONE.
-    if value.tzinfo is None:
-        value = value.replace(tzinfo=APP_TZ)
-    # Compared as instants: converting a year like 0001 to another time zone overflows.
-    if value < datetime.combine(FIRST_DAY, time.min, tzinfo=APP_TZ):
-        raise ValueError(f"La fecha tiene que ser del año {FIRST_DAY.year} en adelante.")
-    if value >= datetime.combine(today() + timedelta(days=1), time.min, tzinfo=APP_TZ):
-        raise ValueError("La fecha no puede ser futura.")
-    return value
-
-
-OperationTime = Annotated[datetime, AfterValidator(_operation_time)]
-
-
 class TransactionCreate(BaseModel):
-    timestamp: OperationTime | None = None
+    timestamp: datetime | None = None
     ticker: str
     type: str
     quantity: Decimal
@@ -44,6 +28,21 @@ class TransactionCreate(BaseModel):
     # Without one, the operation takes the rate of its day.
     exchange_rate: Decimal | None = None
     platform: str | None = None
+
+    @field_validator("timestamp")
+    @classmethod
+    def _operation_time(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return None
+        # The CSV import sends the time as written in the broker's statement, which is local to APP_TIMEZONE.
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=APP_TZ)
+        # Compared as instants: converting a year like 0001 to another time zone overflows.
+        if value < datetime.combine(FIRST_DAY, time.min, tzinfo=APP_TZ):
+            raise ValueError(f"La fecha tiene que ser del año {FIRST_DAY.year} en adelante.")
+        if value >= datetime.combine(today() + timedelta(days=1), time.min, tzinfo=APP_TZ):
+            raise ValueError("La fecha no puede ser futura.")
+        return value
 
     @field_validator("type")
     @classmethod
@@ -102,10 +101,6 @@ class TransactionCreate(BaseModel):
 class ExchangeRateResponse(BaseModel):
     # None when there is no price history to take it from.
     rate: float | None
-
-
-class AvailableQuantityResponse(BaseModel):
-    quantity: float
 
 
 class TransactionResponse(BaseModel):

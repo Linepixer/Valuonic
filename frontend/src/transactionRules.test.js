@@ -2,40 +2,16 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
-  CURRENCIES, FIRST_DAY, MAX_AMOUNT, MAX_IMPORT_ROWS, MAX_PLATFORM_LENGTH, TRANSACTION_TYPES, amountText, looksLikeThousands,
-  parseAmount, transactionProblem,
+  CURRENCIES, FIRST_DAY, MAX_AMOUNT, MAX_IMPORT_ROWS, MAX_PLATFORM_LENGTH, TRANSACTION_TYPES, transactionProblems,
 } from './transactionRules.js';
 
 const TODAY = '2026-12-30';
 
-const problem = (extra = {}) => transactionProblem({
+const problems = (extra = {}) => transactionProblems({
   timestamp: '2026-12-05T09:07', type: 'Compra', quantity: 10, price_per_unit: 1000, total_value: 10000,
   operated_currency: 'ARS', exchange_rate: 1500, platform: 'IOL', ...extra,
 }, TODAY);
-
-test('a number is understood with a decimal comma or point, with or without thousands', () => {
-  for (const text of ['1234,56', '1234.56', '1.234,56', '1,234.56', ' 1.234,56 ']) assert.equal(parseAmount(text), 1234.56, text);
-  assert.equal(parseAmount('1.234.567'), 1234567);
-  assert.equal(parseAmount('1.234.567,8'), 1234567.8);
-  assert.equal(parseAmount('0,00000001'), 0.00000001);
-  assert.equal(parseAmount(',5'), 0.5);
-  assert.equal(parseAmount('5,'), 5);
-  for (const text of ['', ' ', ',', '.', '12.34,5', '1.2.3', '1,2.3,4', '1.23.456']) assert.ok(Number.isNaN(parseAmount(text)), text);
-});
-
-test('a lone point is decimal, but the ones that may be thousands are told apart', () => {
-  assert.equal(parseAmount('1.500'), 1.5);
-  for (const text of ['1.500', '15.000', '150.000']) assert.ok(looksLikeThousands(text), text);
-  for (const text of ['0.500', '1.50', '1500', '1,500', '1.5000', '1234.500', '1.234.567']) assert.ok(!looksLikeThousands(text), text);
-});
-
-test('the numbers the form works out can be read back', () => {
-  for (const value of [1000, 50 / 95, 0.00000001, 22.5, 1650.35]) {
-    assert.ok(Math.abs(parseAmount(amountText(value)) - value) < 1e-8, String(value));
-    assert.ok(!looksLikeThousands(amountText(value)));
-  }
-  assert.equal(amountText(1e-7), '0,0000001');
-});
+const problem = (extra) => Object.values(problems(extra))[0] ?? null;
 
 test('a good operation has no problem', () => {
   assert.equal(problem(), null);
@@ -63,6 +39,12 @@ test('every number has to be positive, and the total has to add up', () => {
   assert.equal(problem({ exchange_rate: 0 }), 'La cotización del dólar tiene que ser mayor a 0.');
   assert.equal(problem({ type: 'Intereses', quantity: 0, total_value: 0 }), 'El monto tiene que ser mayor a 0.');
   assert.equal(problem({ total_value: 5 }), 'El valor total no coincide con la cantidad por el precio unitario.');
+});
+
+test('each problem belongs to its field, and all of them are told at once', () => {
+  assert.deepEqual(Object.keys(problems({ timestamp: '2030-01-01T10:00', quantity: 0, total_value: 0, exchange_rate: 0 })),
+    ['timestamp', 'quantity', 'total_value', 'exchange_rate']);
+  assert.deepEqual(Object.keys(problems({ total_value: 5 })), ['total_value']);
 });
 
 test('the type, the currency and the platform are checked too', () => {
